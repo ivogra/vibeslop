@@ -1,0 +1,12 @@
+{
+  "name": "nightfall-game",
+  "version": "1.0.0",
+  "description": "Modular Three.js game",
+  "scripts": {
+    "start": "npx serve .",
+    "dev": "npx http-server -p 8000"
+  },
+  "dependencies": {
+    "http-server": "^14.1.1"
+  }
+}

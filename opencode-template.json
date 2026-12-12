@@ -1,0 +1,28 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "unsloth": {
+        "npm": "@ai-sdk/openai-compatible",
+        "name": "Unsloth local",
+        "options": {
+            "baseURL": "URL",
+            "apiKey": "KEY"
+        },
+        "models": {
+            "unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF": {
+                "name": "Qwen3",
+                "context": 32768
+            },
+            "unsloth/gpt-oss-20b-GGUF": {
+                "name": "ChatBBD"
+            },
+            "unsloth/Qwen3.8-27B-GGUF": {
+                "name": "Qwen3.8",
+                "context": 45056
+            }
+
+        }
+    }
+  },
+  "model": "unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF"
+}

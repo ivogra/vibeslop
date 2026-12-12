@@ -1,0 +1,10 @@
+{
+  "name": "Java & Node.js",
+  "image": "mcr.microsoft.com/devcontainers/java:25",
+  "features": {
+    "ghcr.io/devcontainers/features/node:2": {
+        "version": "22"
+    }
+  },
+  "postCreateCommand": "npm install -g opencode-ai"
+}
