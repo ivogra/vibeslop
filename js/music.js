@@ -1,194 +1,272 @@
-// Music Engine module
-import { gameState } from './core.js';
+// Music Engine module — powered by Strudel (https://strudel.cc)
+//
+// Strudel (@strudel/web) is a browser live-coding music engine implementing
+// the Tidal Cycles pattern language. It is loaded lazily from a CDN and
+// initialized on the first user gesture ("Begin the walk"), satisfying the
+// browser autoplay policy. Scene music is written as Strudel pattern code
+// and played via evaluate().
+//
+// Note: Strudel is AGPL-3.0 licensed. If this game is distributed publicly,
+// the whole application must be under an AGPL-compatible license.
+
+const STRUDEL_SRC = 'https://unpkg.com/@strudel/web@1.0.3';
 
 export const PROFILES = {
+  forest: {
+    name: 'Forest',
+    code: `
+setcpm(13)
+stack(
+  // airy pad drifting through Dm - C - Dm - Am
+  note("[d4 f4 a4] ~ [c4 e4 g4] ~ [d4 f4 a4] ~ [a3 c4 e4] ~")
+    .s("triangle")
+    .attack(0.4).decay(0.5).sustain(0.5).release(2.5)
+    .lpf(sine.range(700, 1300).slow(8))
+    .gain(0.07)
+    .room(0.6),
+  // deep lake swell
+  note("d2 ~ ~ ~ a1 ~ ~ ~")
+    .s("sine")
+    .attack(0.6).release(3)
+    .gain(0.1),
+  // firefly sparkles
+  note("~ a6 ~ ~ d6 ~ ~ ~ g6 ~ ~ e6 ~")
+    .s("sine")
+    .decay(0.08).release(1.2)
+    .gain(0.04)
+    .room(0.8).delay(0.35),
+  // crackling undergrowth
+  s("crackle*4")
+    .density("<0.01 0.05 0.1 0.03>")
+    .gain(0.18),
+  // night wind over the lake
+  s("brown")
+    .attack(1).sustain(0.7).release(2)
+    .lpf(260)
+    .gain(0.02)
+)
+`
+  },
+  town: {
+    name: 'Town',
+    code: `
+setcpm(15)
+stack(
+  // sub bass roaming the empty streets
+  note("f1 ~ ~ ~ eb1 ~ ~ ~")
+    .s("sine")
+    .lpf(160)
+    .attack(0.05).decay(0.8).sustain(0.5).release(1.2)
+    .gain(0.13),
+  // hazy pad: Fm drifting to Eb
+  note("[f3 ab3 c4] ~ ~ [eb3 g3 bb3] ~ ~")
+    .s("triangle")
+    .attack(0.5).decay(0.5).sustain(0.5).release(2)
+    .lpf(900)
+    .gain(0.05)
+    .room(0.5),
+  // distant keys, FM-tinted and bathed in delay
+  note("~ db4 f4 ~ ab4 ~ f4 ~")
+    .s("sine")
+    .fm(0.6).fmh(2)
+    .decay(0.3).sustain(0.3).release(2)
+    .lpf(1800)
+    .gain(0.06)
+    .room(0.75).delay(0.42),
+  // a lone light still burning upstairs
+  note("~ ~ ~ g6 ~ ~ ~ ~")
+    .s("sine")
+    .decay(0.05).release(1.5)
+    .gain(0.025)
+    .room(0.9),
+  // city air
+  s("pink")
+    .attack(1).sustain(0.7).release(2)
+    .lpf(380)
+    .gain(0.015)
+)
+`
+  },
   hills: {
     name: 'Hills',
-    bpm: 72,
-    // 16 steps pattern
-    pattern: [
-      // 0: Pad Chord (A minor) + Bass
-      [{ inst: 'pad', midi: 45, vel: 0.15, dur: 4 }, { inst: 'pad', midi: 57, vel: 0.15, dur: 4 }, { inst: 'pad', midi: 60, vel: 0.15, dur: 4 }, { inst: 'bass', midi: 45, vel: 0.3, dur: 0.8 }],
-      // 1:
-      [{ inst: 'bass', midi: 45, vel: 0.2, dur: 0.4 }],
-      // 2:
-      [{ inst: 'bell', midi: 69, vel: 0.1, dur: 1.5 }],
-      // 3:
-      [{ inst: 'bass', midi: 45, vel: 0.2, dur: 0.4 }],
-      // 4: Pad Chord (F major) + Bass
-      [{ inst: 'pad', midi: 41, vel: 0.15, dur: 4 }, { inst: 'pad', midi: 53, vel: 0.15, dur: 4 }, { inst: 'pad', midi: 57, vel: 0.15, dur: 4 }, { inst: 'bass', midi: 41, vel: 0.3, dur: 0.8 }],
-      // 5:
-      [{ inst: 'bass', midi: 41, vel: 0.2, dur: 0.4 }],
-      // 6:
-      [{ inst: 'bell', midi: 72, vel: 0.1, dur: 1.5 }],
-      // 7:
-      [{ inst: 'bass', midi: 41, vel: 0.2, dur: 0.4 }],
-      // 8: Pad Chord (C major) + Bass
-      [{ inst: 'pad', midi: 48, vel: 0.15, dur: 4 }, { inst: 'pad', midi: 60, vel: 0.15, dur: 4 }, { inst: 'pad', midi: 64, vel: 0.15, dur: 4 }, { inst: 'bass', midi: 48, vel: 0.3, dur: 0.8 }],
-      // 9:
-      [{ inst: 'bass', midi: 48, vel: 0.2, dur: 0.4 }],
-      // 10:
-      [{ inst: 'bell', midi: 76, vel: 0.1, dur: 1.5 }],
-      // 11:
-      [{ inst: 'bass', midi: 48, vel: 0.2, dur: 0.4 }],
-      // 12: Pad Chord (G major) + Bass
-      [{ inst: 'pad', midi: 43, vel: 0.15, dur: 4 }, { inst: 'pad', midi: 55, vel: 0.15, dur: 4 }, { inst: 'pad', midi: 59, vel: 0.15, dur: 4 }, { inst: 'bass', midi: 43, vel: 0.3, dur: 0.8 }],
-      // 13:
-      [{ inst: 'bass', midi: 43, vel: 0.2, dur: 0.4 }],
-      // 14:
-      [{ inst: 'bell', midi: 69, vel: 0.1, dur: 1.5 }],
-      // 15:
-      [{ inst: 'bass', midi: 43, vel: 0.2, dur: 0.4 }],
-    ]
+    code: `
+setcpm(72/4)
+stack(
+  // warm sawtooth pads: Am - F - C - G, one chord per beat
+  note("[a3 c4 e4] [f3 a3 c4] [c4 e4 g4] [g3 b3 d4]")
+    .s("sawtooth")
+    .lpf(sine.range(450, 850).slow(4))
+    .lpq(0.8)
+    .attack(0.25).decay(0.4).sustain(0.55).release(1.5)
+    .gain(0.09)
+    .room(0.5),
+  // soft triangle bass on the roots
+  note("a2 f2 c2 g2")
+    .s("triangle")
+    .lpf(240)
+    .attack(0.02).decay(0.5).sustain(0.4).release(0.6)
+    .gain(0.16),
+  // off-beat bells
+  note("~ e5 ~ g5 ~ a5 ~ c6")
+    .s("sine")
+    .decay(0.12).release(1.6)
+    .gain(0.055)
+    .room(0.7).delay(0.28),
+  // distant lights twinkling on the ridge
+  note("e6 ~ ~ ~ a5 ~ ~ ~")
+    .s("sine")
+    .decay(0.1).release(2.2)
+    .gain(0.03)
+    .room(0.8).delay(0.4)
+)
+`
   }
 };
 
-class MusicEngine {
-  constructor() {
-    this.ctx = null;
-    this.masterGain = null;
-    this.isStarted = false;
-    this.currentProfile = null;
-    this.nextNoteTime = 0;
-    this.currentStep = 0;
-    this.timerId = null;
-    this.delay = null;
-    this.delayGain = null;
+function loadStrudelScript() {
+  return new Promise((resolve, reject) => {
+    if (window.strudel) {
+      resolve();
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = STRUDEL_SRC;
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('Failed to load Strudel bundle from ' + STRUDEL_SRC));
+    document.head.appendChild(script);
+  });
+}
+
+// The bundle's prebake step installs the pattern functions (note, s, stack,
+// evaluate, ...) onto the global scope via evalScope. Wait until they exist.
+async function waitForStrudelGlobals(timeoutMs = 20000) {
+  const startedAt = Date.now();
+  while (typeof window.note !== 'function' || typeof window.evaluate !== 'function') {
+    if (Date.now() - startedAt > timeoutMs) {
+      throw new Error('Strudel prebake timed out');
+    }
+    await new Promise(resolve => setTimeout(resolve, 60));
+  }
+}
+
+// @strudel/web does not install setcpm/setcps globally (only the Strudel REPL
+// does). The scheduler instance created by initStrudel() is private, but it is
+// a Cyclist and Pattern.play() calls Cyclist.prototype.setPattern on it — so we
+// hook that to capture the instance and expose idiomatic setcpm/setcps that
+// drive Cyclist.setCps, with the same semantics as the REPL:
+//   setcps(x)  -> scheduler.setCps(x)        (x = cycles per second)
+//   setcpm(x)  -> scheduler.setCps(x / 60)   (x = cycles per minute)
+function installTempoShim() {
+  const Cyclist = window.strudel && window.strudel.Cyclist;
+  if (!Cyclist || !Cyclist.prototype || Cyclist.prototype.__nightfallTempoPatched) {
+    return;
+  }
+  const originalSetPattern = Cyclist.prototype.setPattern;
+  if (typeof originalSetPattern !== 'function') {
+    console.warn('Tempo shim: Cyclist.setPattern not found, setcpm() will be a no-op');
+    return;
   }
 
-  init() {
-    if (this.ctx) return;
-    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.value = 0.5;
-    
-    const limiter = this.ctx.createDynamicsCompressor();
-    limiter.threshold.setValueAtTime(-10, this.ctx.currentTime);
-    limiter.knee.setValueAtTime(40, this.ctx.currentTime);
-    limiter.ratio.setValueAtTime(12, this.ctx.currentTime);
-    limiter.attack.setValueAtTime(0, this.ctx.currentTime);
-    limiter.release.setValueAtTime(0.25, this.ctx.currentTime);
+  Cyclist.prototype.setPattern = function (...args) {
+    window.__nfScheduler = this;
+    if (window.__nfPendingCps != null) {
+      this.setCps(window.__nfPendingCps);
+      window.__nfPendingCps = null;
+    }
+    return originalSetPattern.apply(this, args);
+  };
+  Cyclist.prototype.__nightfallTempoPatched = true;
 
-    this.masterGain.connect(limiter);
-    limiter.connect(this.ctx.destination);
+  const applyCps = (cps) => {
+    if (window.__nfScheduler) {
+      window.__nfScheduler.setCps(cps);
+    } else {
+      // Pattern code runs before its first play(); apply on capture.
+      window.__nfPendingCps = cps;
+    }
+  };
 
-    // Reverb-ish effect (simplified with delay and feedback)
-    this.delay = this.ctx.createDelay();
-    this.delay.delayTime.value = 0.4;
-    this.delayGain = this.ctx.createGain();
-    this.delayGain.gain.value = 0.4;
-    
-    this.masterGain.connect(this.delay);
-    this.delay.connect(this.delayGain);
-    this.delayGain.connect(this.delay);
-    this.delayGain.connect(this.ctx.destination);
+  if (typeof window.setcps !== 'function') {
+    window.setcps = (cyclesPerSecond) => applyCps(cyclesPerSecond);
+  }
+  if (typeof window.setcpm !== 'function') {
+    window.setcpm = (cyclesPerMinute) => applyCps(cyclesPerMinute / 60);
+  }
+}
+
+class MusicEngine {
+  constructor() {
+    this.readyPromise = null;
+    this.currentCode = null;
+  }
+
+  ensureReady() {
+    if (!this.readyPromise) {
+      this.readyPromise = (async () => {
+        await loadStrudelScript();
+        window.initStrudel();
+        installTempoShim();
+        // initStrudel() only schedules audio init on the *next* click; since
+        // start() runs after an async script load, resume the context here.
+        // The user's click on the start button provides the activation.
+        if (window.strudel && typeof window.strudel.initAudio === 'function') {
+          await window.strudel.initAudio();
+        }
+        await waitForStrudelGlobals();
+      })();
+      this.readyPromise.catch(() => {
+        // Allow a retry on the next scene entry (e.g. transient network failure).
+        this.readyPromise = null;
+      });
+    }
+    return this.readyPromise;
   }
 
   async start() {
-    if (!this.ctx) this.init();
-    if (this.ctx.state === 'suspended') await this.ctx.resume();
-    if (this.isStarted) return;
+    try {
+      await this.ensureReady();
+    } catch (err) {
+      console.warn('Strudel music unavailable:', err);
+    }
+  }
 
-    this.isStarted = true;
-    this.nextNoteTime = this.ctx.currentTime;
-    
-    // Ramp volume back up in case it was stopped
-    this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
-    this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, this.ctx.currentTime);
-    this.masterGain.gain.exponentialRampToValueAtTime(0.5, this.ctx.currentTime + 0.5);
+  async transitionTo(profile) {
+    this.currentCode = profile && profile.code ? profile.code : null;
+    try {
+      await this.ensureReady();
+    } catch (err) {
+      console.warn('Strudel music unavailable:', err);
+      return;
+    }
+    this.playCode(this.currentCode);
+  }
 
-    this.scheduleLoop();
+  playCode(code) {
+    try {
+      window.hush();
+      if (code) {
+        const result = window.evaluate(code);
+        if (result && typeof result.catch === 'function') {
+          result.catch(err => console.warn('Strudel pattern error:', err));
+        }
+      }
+    } catch (err) {
+      console.warn('Strudel pattern error:', err);
+    }
   }
 
   stop() {
-    this.isStarted = false;
-    if (this.timerId) {
-      clearInterval(this.timerId);
-      this.timerId = null;
-    }
-    if (this.masterGain) {
-      this.masterGain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.5);
-    }
-  }
-
-  transitionTo(profile) {
-    console.log('Transitioning to music profile:', profile.name);
-    this.currentProfile = profile;
-    this.currentStep = 0;
-    this.nextNoteTime = this.ctx.currentTime;
-  }
-
-  scheduleLoop() {
-    const tick = () => {
-      if (!this.isStarted) return;
-
-      const stepDuration = 60 / (this.currentProfile?.bpm || 120) / 4;
-
-      while (this.nextNoteTime < this.ctx.currentTime + 0.1) {
-        this.playStep(this.currentStep, this.nextNoteTime);
-        this.nextNoteTime += stepDuration;
-        this.currentStep++;
+    this.currentCode = null;
+    try {
+      if (typeof window.hush === 'function') {
+        window.hush();
+      } else if (window.strudel && typeof window.strudel.hush === 'function') {
+        window.strudel.hush();
       }
-      this.timerId = setTimeout(tick, 25);
-    };
-
-    tick();
-  }
-
-  playStep(step, time) {
-    if (!this.currentProfile) return;
-
-    const { pattern } = this.currentProfile;
-    const patternIdx = step % pattern.length;
-    const noteData = pattern[patternIdx];
-
-    if (noteData) {
-      noteData.forEach(note => {
-        this.playInstrument(note.inst, note.midi, note.vel || 0.5, time, note.dur || 0.2);
-      });
+    } catch (err) {
+      // Not initialized yet — nothing to stop.
     }
-  }
-
-  playInstrument(instName, midi, vel, time, dur) {
-    const freq = 440 * Math.pow(2, (midi - 69) / 12);
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-
-    switch (instName) {
-      case 'pad':
-        osc.type = 'sawtooth';
-        const filter = this.ctx.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(200, time);
-        filter.frequency.exponentialRampToValueAtTime(600, time + dur);
-        osc.connect(filter);
-        filter.connect(gain);
-        break;
-      case 'bass':
-        osc.type = 'triangle';
-        osc.connect(gain);
-        break;
-      case 'bell':
-        osc.type = 'sine';
-        osc.connect(gain);
-        break;
-      case 'lead':
-        osc.type = 'square';
-        osc.connect(gain);
-        break;
-      default:
-        osc.connect(gain);
-    }
-
-    gain.connect(this.masterGain);
-
-    osc.frequency.setValueAtTime(freq, time);
-    gain.gain.setValueAtTime(0, time);
-    gain.gain.linearRampToValueAtTime(vel, time + 0.1);
-    gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
-
-    osc.start(time);
-    osc.stop(time + dur + 0.1);
   }
 }
 

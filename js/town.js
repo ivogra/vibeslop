@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { BaseScene } from './scene.js';
 import { makeMoon, makeSky, makeGlowTexture } from './utils.js';
+import { PROFILES } from './music.js';
 
 
 
@@ -388,5 +389,9 @@ export class TownScene extends BaseScene {
     this.ticks = ticks;
     
     return this;
+  }
+
+  getMusicProfile() {
+    return PROFILES.town;
   }
 }

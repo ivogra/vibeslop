@@ -1,7 +1,7 @@
 # Project Architecture and Development Guide
 
 ## Overview
-This project is a Three.js-based 3D game with modular architecture. The game features a rotating series of moonlit landscapes that transition automatically every 30 seconds, creating an endless, atmospheric journey.
+This project is a Three.js-based 3D game with modular architecture. The game features a rotating series of moonlit landscapes that transition automatically every 30 seconds, creating an endless, atmospheric journey. Each scene has its own generative ambient soundtrack written in the Strudel pattern language.
 
 ## AI Agent Instructions
 - **Always** update this `AGENTS.md` file whenever a significant change is made to the project architecture, features, or development workflow.
@@ -15,7 +15,7 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 ├── forest.js       # Forest scene implementation
 ├── town.js         # Town scene implementation
 ├── hills.js        # Hills scene implementation
-├── music.js        # Music engine and soundscapes
+├── music.js        # Strudel-powered music engine + per-scene pattern profiles
 ├── utils.js        # Shared utility functions
 └── main.js         # Main game coordination module
 ```
@@ -43,11 +43,20 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 - Consistent use of Three.js modules and components
 - Performance optimized rendering pipeline
 
+### Generative Music (Strudel)
+- **Strudel Engine**: Scene music is generated live in the browser with [Strudel](https://strudel.cc) (`@strudel/web`), a JavaScript implementation of the Tidal Cycles pattern language.
+- **Pattern Profiles**: Each scene provides a music profile `{ name, code }` via `getMusicProfile()`. The `code` string is idiomatic Strudel (mini-notation patterns, effects, signals) and is played with `evaluate()`.
+- **All Synths, No Samples**: Patterns use only Strudel's built-in synths (waveforms, FM, noise, `crackle`) — no external sample downloads.
+- **Lazy Loading**: The Strudel bundle (~400 KB) is injected from a CDN on the first `musicEngine.start()` call (the "Begin the walk" click), satisfying the browser autoplay policy.
+- **Graceful Degradation**: If the CDN fails, music is silently disabled (warning in console) and the game keeps working; the next scene entry retries.
+- **License Note**: Strudel is AGPL-3.0. Public distribution of this game requires an AGPL-compatible license for the whole application.
+
 ## How to Add New Scenes
 
 1. Create a new scene class that extends `BaseScene`
 2. Implement the required methods:
    - `initScene()` - Initialize scene-specific components
+   - `getMusicProfile()` - Return a `{ name, code }` Strudel profile (see `PROFILES` in `music.js`)
 3. Add the scene to the scene manager in `main.js`
 4. Add scene selection event listeners (if applicable for the menu)
 
@@ -70,6 +79,15 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 - Scene rendering
 - Physics simulation
 
+### Music System (`music.js`)
+- **`PROFILES`**: Map of scene key → `{ name, code }`. Each `code` string is a complete Strudel snippet starting with `setcpm(...)` and containing a `stack(...)` of pattern layers.
+- **`musicEngine` singleton** (exported): same API as before — `start()`, `transitionTo(profile)`, `stop()`. `main.js` calls these on scene entry/exit; no changes were needed there.
+- **Initialization sequence** (`ensureReady()`): inject CDN script → `window.initStrudel()` → install tempo shim → `window.strudel.initAudio()` (resumes the AudioContext; the start-button click provides user activation) → wait for the bundle's prebake to install pattern globals (`note`, `s`, `evaluate`, ...).
+- **Tempo shim** (`installTempoShim()`): `@strudel/web` does NOT install `setcpm`/`setcps` globally (only the REPL does), and the scheduler instance is private. The shim hooks `Cyclist.prototype.setPattern` (called by every `Pattern.play()`) to capture the scheduler, then exposes `setcpm`/`setcps` that call `scheduler.setCps()` with the same semantics as the REPL (`setcpm(x)` → `setCps(x/60)`). If a pattern calls `setcpm` before its first play, the value is stored as `window.__nfPendingCps` and applied when the scheduler is captured.
+- **Transitions**: `transitionTo()` calls `hush()` then `evaluate(code)` — an instant swap. Scene switches every 30 s therefore restart the soundtrack from the top of its cycle.
+- **Stop**: `stop()` (ESC → menu) calls `hush()`.
+- **Editing patterns**: patterns can be tweaked directly in the `PROFILES` code strings. Useful Strudel controls used here: `.s()` (waveform/noise source), `.attack()/.decay()/.sustain()/.release()` (envelope), `.lpf()/.lpq()` (filter), `.gain()`, `.room()` (reverb), `.delay()`, `.fm()/.fmh()` (FM synthesis), `sine.range(...).slow(n)` / per-pattern LFO signals, and Tidal mini-notation (`~` rest, `[]` chords, `<>` alternation, `*` speed-up). Full docs: https://strudel.cc/workshop/getting-started/
+
 ## Best Practices
 
 1. **Module Imports**: Always import Three.js and other dependencies at the top of modules
@@ -77,15 +95,34 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 3. **Performance**: Minimize object creation in animation loops
 4. **Error Handling**: Wrap async operations in try/catch blocks where appropriate
 5. **State Management**: Use `gameState` for global state that needs to be shared
+6. **Music Patterns**: Keep Strudel profiles in `PROFILES` (music.js), referenced from each scene's `getMusicProfile()` — scenes never build patterns themselves
+
+## External Dependencies (CDN, no build step)
+
+| Dependency | Source | Loaded | License |
+|---|---|---|---|
+| three.js 0.160.0 | unpkg.com (importmap in index.html) | Page load | MIT |
+| @strudel/web 1.0.3 | unpkg.com (injected by music.js) | First "Begin the walk" click | AGPL-3.0 |
+
+- The project has **no bundler/build step** — everything runs as native ES modules.
+- An **internet connection is required** at runtime.
+- Strudel's version is **pinned** in `music.js` (`STRUDEL_SRC`) because the game relies on internal details (private scheduler, `Cyclist` prototype) via the tempo shim. If upgrading the Strudel version, re-verify `installTempoShim()` and the `evaluate()` behavior.
+- **AGPL-3.0 obligation**: distributing this game publicly requires releasing the whole application under an AGPL-compatible license (Strudel's terms).
 
 ## Running the Project
 
-1. Start HTTP server:
+1. Start HTTP server (from the project root):
    ```bash
    npx http-server -p 8000
    ```
 
-2. Access at http://localhost:8000
+2. Access at http://localhost:8000 (requires internet for the three.js and Strudel CDNs)
+
+3. Music verification checklist:
+   - Click "Begin the walk" → ambient soundtrack starts within a couple of seconds
+   - Press `1`/`2`/`3` or wait 30 s → soundtrack swaps instantly per scene
+   - Press `ESC` → music stops; picking a scene restarts it
+   - Console shows no `Strudel pattern error` or `Strudel music unavailable` warnings
 
 ## Extending the Project
 

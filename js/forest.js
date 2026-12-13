@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { BaseScene } from './scene.js';
 import { makeMoon, makeSky } from './utils.js';
+import { PROFILES } from './music.js';
 
 export class ForestScene extends BaseScene {
   constructor() {
@@ -291,5 +292,9 @@ export class ForestScene extends BaseScene {
     this.ticks = ticks;
     
     return this;
+  }
+
+  getMusicProfile() {
+    return PROFILES.forest;
   }
 }
