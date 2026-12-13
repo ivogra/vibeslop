@@ -80,6 +80,15 @@ await page.keyboard.up('w'); await page.keyboard.up('Shift');
 await page.waitForTimeout(500);
 await snap('05-stop');
 
+// Scene-reuse regression: leave to THE OLD FOREST and come back. Scenes are persistent
+// singletons, so a disposed/rebuilt scene would render as blank garbage on the return.
+await page.keyboard.press('1');
+await page.waitForTimeout(2500);
+await snap('06-forest');
+await page.keyboard.press('4');
+await page.waitForTimeout(2500);
+await snap('07-revisit');
+
 const deltas = shots.slice(1).map(s => s.delta);
 check('camera-moved', Math.max(...deltas) > 2, `peak frame-to-frame delta ${Math.max(...deltas)} (walking input moves the camera)`);
 check('scene-alive-at-end', deltas.at(-1) > 0.02, `final-frame delta ${deltas.at(-1)} (render loop + idle animation still running)`);

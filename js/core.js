@@ -9,7 +9,6 @@ export const gameState = {
   scene: null,
   controls: null,
   clock: new THREE.Clock(),
-  currentScene: null,
   player: {
     pos: new THREE.Vector3(),
     yaw: 0,
@@ -22,7 +21,6 @@ export const gameState = {
   },
   keys: {},
   inMenu: true,
-  isStarted: false,
   overlay: null,
   banner: null,
   bannerTitle: null,

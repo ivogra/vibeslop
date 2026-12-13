@@ -1,4 +1,4 @@
-// Main game module - simplified version that avoids the makeGlowTexture issue
+// Main game module
 import * as THREE from 'three';
 import { initRenderer, initCamera, initControls, initGameElements, gameState } from './core.js';
 import { ForestScene } from './forest.js';
@@ -65,8 +65,10 @@ export class SceneManager {
   showMenuUI() {
     const scenes = document.querySelector('.scenes');
     const controls = document.getElementById('controls-note');
+    const hint = document.getElementById('hint');
     if (scenes) scenes.style.display = 'flex';
     if (controls) controls.style.display = 'block';
+    if (hint) hint.style.display = 'none';
   }
 
   hideMenuUI() {
@@ -117,10 +119,9 @@ export class SceneManager {
   enterScene(key) {
     const scene = this.scenes.get(key);
     if (!scene) return;
-    
-    if (this.currentScene && typeof this.currentScene.dispose === 'function') {
-      this.currentScene.dispose();
-    }
+
+    // Scenes are long-lived singletons registered once in init() — they are never
+    // disposed on switch, since the same objects are reused by the auto-switcher.
 
     this.currentScene = scene;
     gameState.scene = scene.scene;
@@ -130,6 +131,13 @@ export class SceneManager {
     gameState.overlay.style.visibility = 'hidden';
     gameState.overlay.style.pointerEvents = 'none';
     this.hideMenuUI();
+
+    const hint = document.getElementById('hint');
+    if (hint) {
+      hint.style.display = 'block';
+      clearTimeout(this._hintTimer);
+      this._hintTimer = setTimeout(() => { hint.style.display = 'none'; }, 8000);
+    }
     
     // Lock pointer
     const pl = gameState.renderer.domElement.requestPointerLock();

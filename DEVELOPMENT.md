@@ -16,7 +16,15 @@
 │   ├── scene.js        # Base scene class for extensibility
 │   ├── forest.js       # Forest scene implementation
 │   ├── town.js         # Town scene implementation
+│   ├── hills.js        # Hills scene implementation
+│   ├── hillpath.js     # THE RIDGEWAY scene implementation
+│   ├── music.js        # Strudel-powered music engine + per-scene profiles
+│   ├── utils.js        # Shared helpers (canvas textures, moonlight rig, pines, fireflies)
 │   └── main.js         # Main game coordination module
+├── tests/              # Automated tests (see tests/README.md)
+│   ├── run.mjs         # npm test — syntax check + deterministic hillpath layout checks
+│   ├── hillpath-layout.test.mjs
+│   └── smoke/          # npm run smoke — headless browser walkthrough
 ├── AGENTS.md           # Development guidelines for AI agents
 └── package.json        # Dependencies and scripts
 ```
@@ -43,9 +51,9 @@ All modules use ES6 modules with proper Three.js imports:
 - Maintain consistent indentation (2 spaces)
 
 ### Testing
-- Run through local HTTP server (not file:// protocol)
-- Use browser developer tools for debugging
-- Test all interactions in browser environment
+- Run `npm test` — syntax-checks every module plus deterministic THE RIDGEWAY layout checks (no dependencies, fast)
+- Optionally run `npm run smoke` for a headless-browser walkthrough (requires a running dev server and Chromium via Playwright); see `tests/README.md`
+- Test all interactions in browser environment through the local HTTP server
 
 ## Environment Setup
 

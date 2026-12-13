@@ -1,7 +1,7 @@
 // Town scene implementation
 import * as THREE from 'three';
 import { BaseScene } from './scene.js';
-import { makeMoon, makeSky, makeGlowTexture } from './utils.js';
+import { makeMoon, makeSky, makeGlowTexture, setupMoonlight } from './utils.js';
 import { PROFILES } from './music.js';
 
 
@@ -17,20 +17,7 @@ export class TownScene extends BaseScene {
     scene.background = fogColor.clone();
     scene.fog = new THREE.FogExp2(fogColor, 0.0115);
 
-    scene.add(new THREE.HemisphereLight(0x27324a, 0x0d0e12, 0.4));
-    const moonDir = new THREE.Vector3(-0.2, 0.58, -0.79).normalize();
-    const dl = new THREE.DirectionalLight(0xbcd0e8, 1.1);
-    dl.position.copy(moonDir).multiplyScalar(140);
-    dl.castShadow = true;
-    dl.shadow.mapSize.set(2048, 2048);
-    dl.shadow.camera.left = -70;
-    dl.shadow.camera.right = 70;
-    dl.shadow.camera.top = 70;
-    dl.shadow.camera.bottom = -70;
-    dl.shadow.camera.near = 1;
-    dl.shadow.camera.far = 400;
-    dl.shadow.bias = -0.0004;
-    scene.add(dl);
+    const moonDir = setupMoonlight(scene, { hemiSky: 0x27324a, hemiGround: 0x0d0e12, hemiIntensity: 0.4, dirColor: 0xbcd0e8, dirIntensity: 1.1, moonDir: new THREE.Vector3(-0.2, 0.58, -0.79), shadowExtent: 70 });
     makeSky(scene);
     makeMoon(scene, moonDir);
 
@@ -248,6 +235,7 @@ export class TownScene extends BaseScene {
         M.makeTranslation(-12, 0.575, z);
         posts.setMatrixAt(i++, M);
       }
+      posts.count = i;
     }
     scene.add(posts);
     const railMat = new THREE.MeshStandardMaterial({ color: 0x1a2b20, roughness: 0.9 });

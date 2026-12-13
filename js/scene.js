@@ -14,45 +14,14 @@ export class BaseScene {
     this.collide = () => {};
   }
 
-  // Method to be implemented by subclasses
+  // Method to be implemented by subclasses. Scenes are long-lived singletons:
+  // SceneManager registers them once and never disposes them on scene switch.
   initScene() {
     throw new Error('initScene method must be implemented by subclass');
-  }
-
-  // Method to be implemented by subclasses
-  update(dt, t) {
-    // Default implementation - can be overridden
-    for (const fn of this.ticks) fn(t);
   }
 
   // Method to return music profile
   getMusicProfile() {
     return null;
-  }
-
-  dispose() {
-    this.scene.traverse(obj => {
-      if (obj.geometry) obj.geometry.dispose();
-      if (obj.material) {
-        if (Array.isArray(obj.material)) {
-          obj.material.forEach(m => this._disposeMaterial(m));
-        } else {
-          this._disposeMaterial(obj.material);
-        }
-      }
-    });
-  }
-
-  _disposeMaterial(material) {
-    material.dispose();
-    for (const key in material) {
-      if (material[key] && material[key].isTexture) {
-        material[key].dispose();
-      }
-    }
-  }
-
-  render() {
-    // Default implementation - can be overridden
   }
 }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { BaseScene } from './scene.js';
 import { gameState } from './core.js';
-import { makeMoon, makeSky } from './utils.js';
+import { makeMoon, makeSky, setupMoonlight, makePines, makeFireflies } from './utils.js';
 import { PROFILES } from './music.js';
 
 
@@ -115,27 +115,13 @@ export class HillsScene extends BaseScene {
     scene.background = fogColor.clone();
     scene.fog = new THREE.FogExp2(fogColor, 0.016);
 
-    scene.add(new THREE.HemisphereLight(0x2a3f5e, 0x0b120c, 0.55));
-    const moonDir = new THREE.Vector3(-0.18, 0.62, 0.77).normalize();
-    const dl = new THREE.DirectionalLight(0xcfe0ff, 1.5);
-    dl.position.copy(moonDir).multiplyScalar(140);
-    dl.castShadow = true;
-    dl.shadow.mapSize.set(2048, 2048);
-    dl.shadow.camera.left = -60;
-    dl.shadow.camera.right = 60;
-    dl.shadow.camera.top = 60;
-    dl.shadow.camera.bottom = -60;
-    dl.shadow.camera.near = 1;
-    dl.shadow.camera.far = 400;
-    dl.shadow.bias = -0.0004;
-    scene.add(dl);
+    const moonDir = setupMoonlight(scene);
     makeSky(scene);
     makeMoon(scene, moonDir);
 
     // --- terrain ---
     function groundH(wx, wz) {
       // Central steep hill with very pronounced elevation
-      const hillCenter = new THREE.Vector2(0, 0);
       const distFromHill = Math.hypot(wx, wz);
       
       // Steep hill with sharp gradient
@@ -189,44 +175,7 @@ export class HillsScene extends BaseScene {
       }
     }
     
-    const nT = treePos.length;
-    const trunkGeo = new THREE.CylinderGeometry(0.22, 0.45, 7.5, 7);
-    trunkGeo.translate(0, 3.75, 0);
-    const cone1 = new THREE.ConeGeometry(2.7, 8.5, 8);
-    cone1.translate(0, 9.2, 0);
-    const cone2 = new THREE.ConeGeometry(1.8, 6, 8);
-    cone2.translate(0, 13.4, 0);
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x241a12, roughness: 1 });
-    const pineMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
-    const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, nT);
-    const pines1 = new THREE.InstancedMesh(cone1, pineMat, nT);
-    const pines2 = new THREE.InstancedMesh(cone2, pineMat.clone(), nT);
-    const M = new THREE.Matrix4();
-    const Q = new THREE.Quaternion();
-    const S = new THREE.Vector3();
-    const P = new THREE.Vector3();
-    const C = new THREE.Color();
-    for (let i = 0; i < nT; i++) {
-      const [x, z] = treePos[i];
-      const h = groundH(x, z);
-      const s = Math.random() * 0.9 + 0.7;
-      Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI * 2);
-      M.compose(P.set(x, h - 0.25, z), Q, S.set(s, s * (Math.random() * 0.4 + 0.85), s));
-      trunks.setMatrixAt(i, M);
-      pines1.setMatrixAt(i, M);
-      pines2.setMatrixAt(i, M);
-      C.setHSL(Math.random() * 0.1 + 0.3, Math.random() * 0.15 + 0.25, Math.random() * 0.05 + 0.05);
-      pines1.setColorAt(i, C);
-      C.offsetHSL(0, 0, Math.random() * 0.02 - 0.01);
-      pines2.setColorAt(i, C);
-    }
-    pines1.instanceColor.needsUpdate = true;
-    pines2.instanceColor.needsUpdate = true;
-    for (const m of [trunks, pines1, pines2]) {
-      m.castShadow = true;
-      m.receiveShadow = true;
-      scene.add(m);
-    }
+    makePines(scene, treePos, groundH);
 
     // --- distant city lights ---
     const cityLights = new THREE.Group();
@@ -304,6 +253,7 @@ export class HillsScene extends BaseScene {
     scene.add(otherHills);
 
     // --- rocks ---
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3();
     const rockGeo = new THREE.DodecahedronGeometry(1, 0);
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x2a3038, roughness: 0.95 });
     const rocks = new THREE.InstancedMesh(rockGeo, rockMat, 46);
@@ -328,56 +278,14 @@ export class HillsScene extends BaseScene {
     scene.add(rocks);
 
     // --- fireflies (shader points) ---
-    const FN = 140;
-    const fpos = new Float32Array(FN * 3);
-    const ph = new Float32Array(FN);
-    const spd = new Float32Array(FN);
-    for (let i = 0; i < FN; i++) {
-      fpos[i * 3] = Math.random() * 52 - 26;
-      fpos[i * 3 + 1] = Math.random() * 3.1 + 0.4;
-      fpos[i * 3 + 2] = Math.random() * 116 - 58;
-      ph[i] = Math.random() * Math.PI * 2;
-      spd[i] = Math.random() * 0.6 + 0.3;
-    }
-    const fGeo = new THREE.BufferGeometry();
-    fGeo.setAttribute('position', new THREE.BufferAttribute(fpos, 3));
-    fGeo.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
-    fGeo.setAttribute('aSpeed', new THREE.BufferAttribute(spd, 1));
-    const fMat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      uniforms: { uTime: { value: 0 } },
-      vertexShader: `
-        attribute float aPhase;
-        attribute float aSpeed;
-        uniform float uTime;
-        varying float vTw;
-        void main(){
-          vec3 p=position;
-          p.x+=sin(uTime*aSpeed+aPhase)*1.5;
-          p.y+=sin(uTime*aSpeed*.7+aPhase*2.0)*.8;
-          p.z+=cos(uTime*aSpeed*.9+aPhase)*1.5;
-          vTw=.35+.65*(.5+.5*sin(uTime*(1.5+aSpeed)+aPhase*3.0));
-          vec4 mv=modelViewMatrix*vec4(p,1.0);
-          gl_PointSize=(26.0/-mv.z)*(1.0+.6*vTw);
-          gl_Position=projectionMatrix*mv;
-        }
-      `,
-      fragmentShader: `
-        varying float vTw;
-        void main(){
-          vec2 uv=gl_PointCoord-.5;
-          float d=length(uv);
-          if(d>.5) discard;
-          float a=smoothstep(.5,0.0,d);
-          gl_FragColor=vec4(vec3(.78,.94,.55)*a*a*vTw*1.6, a*vTw);
-        }
-      `
-    });
-    const flies = new THREE.Points(fGeo, fMat);
-    flies.frustumCulled = false;
-    scene.add(flies);
+    const fMat = makeFireflies(scene, { count: 140, fill: (i, pos, phases, speeds) => {
+      pos[i * 3] = Math.random() * 52 - 26;
+      pos[i * 3 + 1] = Math.random() * 3.1 + 0.4;
+      pos[i * 3 + 2] = Math.random() * 116 - 58;
+      phases[i] = Math.random() * Math.PI * 2;
+      speeds[i] = Math.random() * 0.6 + 0.3;
+      return true;
+    } });
 
     // --- farmhouse ---
     const farmhousePos = new THREE.Vector3(0, groundH(0, 0), 0);

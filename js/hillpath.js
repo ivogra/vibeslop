@@ -1,7 +1,7 @@
 // Hillside path scene implementation — winding path to stone stairs beside a hill hut, gravel clearing ringed by pines
 import * as THREE from 'three';
 import { BaseScene } from './scene.js';
-import { makeMoon, makeSky, canvasTex } from './utils.js';
+import { makeMoon, makeSky, canvasTex, setupMoonlight, makeFireflies } from './utils.js';
 import { PROFILES } from './music.js';
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -61,20 +61,7 @@ export class HillPathScene extends BaseScene {
     scene.background = fogColor.clone();
     scene.fog = new THREE.FogExp2(fogColor, 0.015);
 
-    scene.add(new THREE.HemisphereLight(0x2a3f5e, 0x0b120c, 0.45));
-    const moonDir = new THREE.Vector3(1.2, 1.0, 0.8).normalize();
-    const dl = new THREE.DirectionalLight(0xcfe0ff, 1.4);
-    dl.position.copy(moonDir).multiplyScalar(140);
-    dl.castShadow = true;
-    dl.shadow.mapSize.set(2048, 2048);
-    dl.shadow.camera.left = -70;
-    dl.shadow.camera.right = 70;
-    dl.shadow.camera.top = 70;
-    dl.shadow.camera.bottom = -70;
-    dl.shadow.camera.near = 1;
-    dl.shadow.camera.far = 400;
-    dl.shadow.bias = -0.0004;
-    scene.add(dl);
+    const moonDir = setupMoonlight(scene, { hemiIntensity: 0.45, dirIntensity: 1.4, moonDir: new THREE.Vector3(1.2, 1.0, 0.8), shadowExtent: 70 });
     makeSky(scene);
     makeMoon(scene, moonDir);
 
@@ -487,54 +474,16 @@ export class HillPathScene extends BaseScene {
     }
 
     // --- fireflies over the open meadow side of the path ---
-    const FN = 80;
-    const fpos = new Float32Array(FN * 3), ph = new Float32Array(FN), spd = new Float32Array(FN);
-    {
-      let fi = 0, guard = 0;
-      while (fi < FN && guard++ < FN * 40) {
-        const x = -58 + Math.random() * 58, z = -34 + Math.random() * 36;
-        if (sideOfPath(x, z) < 1.5 || keepOut(x, z, 2)) continue;            // meadow side only
-        fpos[fi * 3] = x;
-        fpos[fi * 3 + 1] = groundH(x, z) + 0.4 + Math.random() * 1.6;
-        fpos[fi * 3 + 2] = z;
-        ph[fi] = Math.random() * Math.PI * 2;
-        spd[fi] = Math.random() * 0.6 + 0.3;
-        fi++;
-      }
-    }
-    const fGeo = new THREE.BufferGeometry();
-    fGeo.setAttribute('position', new THREE.BufferAttribute(fpos, 3));
-    fGeo.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
-    fGeo.setAttribute('aSpeed', new THREE.BufferAttribute(spd, 1));
-    const fMat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      uniforms: { uTime: { value: 0 } },
-      vertexShader: `
-        attribute float aPhase; attribute float aSpeed;
-        uniform float uTime; varying float vTw;
-        void main(){
-          vec3 p=position;
-          p.x+=sin(uTime*aSpeed+aPhase)*1.4;
-          p.y+=sin(uTime*aSpeed*.7+aPhase*2.0)*.6;
-          p.z+=cos(uTime*aSpeed*.9+aPhase)*1.4;
-          vTw=.35+.65*(.5+.5*sin(uTime*(1.5+aSpeed)+aPhase*3.0));
-          vec4 mv=modelViewMatrix*vec4(p,1.0);
-          gl_PointSize=(24.0/-mv.z)*(1.0+.6*vTw);
-          gl_Position=projectionMatrix*mv;
-        }`,
-      fragmentShader: `
-        varying float vTw;
-        void main(){
-          vec2 uv=gl_PointCoord-.5;
-          float d=length(uv);
-          if(d>.5) discard;
-          float a=smoothstep(.5,0.0,d);
-          gl_FragColor=vec4(vec3(.78,.94,.55)*a*a*vTw*1.6, a*vTw);
-        }`
-    });
-    const flies = new THREE.Points(fGeo, fMat);
-    flies.frustumCulled = false;
-    scene.add(flies);
+    const fMat = makeFireflies(scene, { count: 80, swayXZ: 1.4, swayY: 0.6, pointSize: 24, fill: (i, pos, phases, speeds) => {
+      const x = -58 + Math.random() * 58, z = -34 + Math.random() * 36;
+      if (sideOfPath(x, z) < 1.5 || keepOut(x, z, 2)) return false;           // meadow side only
+      pos[i * 3] = x;
+      pos[i * 3 + 1] = groundH(x, z) + 0.4 + Math.random() * 1.6;
+      pos[i * 3 + 2] = z;
+      phases[i] = Math.random() * Math.PI * 2;
+      speeds[i] = Math.random() * 0.6 + 0.3;
+      return true;
+    } });
 
     // --- per-frame ticks + collision ---
     function collide(p) {

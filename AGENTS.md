@@ -17,7 +17,7 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 ├── hills.js        # Hills scene implementation
 ├── hillpath.js     # Hillside path clearing scene implementation
 ├── music.js        # Strudel-powered music engine + per-scene pattern profiles
-├── utils.js        # Shared utility functions
+├── utils.js        # Shared helpers: canvas textures, makeSky/makeMoon, setupMoonlight, makePines, makeFireflies
 └── main.js         # Main game coordination module
 /tests/
 ├── run.mjs                   # test runner → npm test
@@ -44,6 +44,10 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 - **BaseScene Class**: Provides common interface for all scenes
 - **Scene Factory Pattern**: Scene creation follows a consistent pattern
 - **Dynamic Loading**: Scenes can be added/removed dynamically
+
+### Scene Lifecycle
+- All four scenes are constructed once in `SceneManager.init()` and stored in the persistent `scenes` Map. They are reused by the 30 s auto-switcher and by menu re-selection, so `enterScene()` never disposes the outgoing scene — `BaseScene` has no `dispose()`/`render()` hooks. Do not add disposal logic to scene switching or dispose a scene that will be shown again.
+- Shared scene scaffolding lives in `js/utils.js`: `setupMoonlight(scene, opts)` (hemisphere + shadow-casting directional rig, returns the moon direction), `makePines(scene, positions, groundH)`, and `makeFireflies(scene, { count, fill, ... })` — scenes pass a `fill(i, pos, phases, speeds)` callback that returns `false` to reject a sample; the geometry is sized to only placed points.
 
 ### THE RIDGEWAY (`hillpath`) Scene Layout
 A winding path climbs from the meadow to stone stairs that rise beside a hill hut, ending in a gravel clearing ringed by forest.
