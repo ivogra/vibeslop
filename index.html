@@ -29,12 +29,17 @@
     background:radial-gradient(ellipse at 50% 30%, rgba(10,16,34,.88), rgba(2,3,10,.96));backdrop-filter:blur(7px);
     transition:opacity .5s ease;}
   #overlay.hidden{opacity:0;pointer-events:none;}
-  #overlay h1{margin:0;font-weight:100;font-size:clamp(44px,8vw,84px);letter-spacing:.5em;text-indent:.5em;color:#eef2ff;
-    text-shadow:0 0 34px rgba(150,180,255,.4);}
-  #overlay .tag{font-size:14px;letter-spacing:.34em;text-indent:.34em;color:#93a5c8;margin-top:-16px;}
-  .scenes{display:flex;gap:22px;margin-top:8px;flex-wrap:wrap;justify-content:center;}
-  .scene-btn{cursor:pointer;width:252px;padding:22px 18px 18px;text-align:center;background:rgba(16,24,46,.55);
-    border:1px solid rgba(130,160,230,.22);border-radius:4px;color:var(--ink);font-family:inherit;transition:all .25s ease;}
+   #overlay h1{margin:0;font-weight:100;font-size:clamp(44px,8vw,84px);letter-spacing:.5em;text-indent:.5em;color:#eef2ff;
+     text-shadow:0 0 34px rgba(150,180,255,.4);}
+   #overlay .tag{font-size:14px;letter-spacing:.34em;text-indent:.34em;color:#93a5c8;margin-top:-16px;}
+   #start-btn{cursor:pointer;padding:14px 32px;background:none;border:1px solid rgba(170,200,255,.4);color:var(--ink);
+     font-family:inherit;font-size:16px;letter-spacing:0.2em;text-transform:uppercase;transition:all .3s ease;
+     margin-top:20px;border-radius:2px;}
+   #start-btn:hover{background:rgba(255,255,255,0.05);border-color:rgba(170,200,255,0.8);letter-spacing:0.25em;}
+   .scenes{display:none;gap:22px;margin-top:8px;flex-wrap:wrap;justify-content:center;}
+   #controls-note{display:none;margin-top:24px;font-size:12px;letter-spacing:.1em;color:#7d8bad;opacity:0.6;}
+   .scene-btn{cursor:pointer;width:252px;padding:22px 18px 18px;text-align:center;background:rgba(16,24,46,.55);
+     border:1px solid rgba(130,160,230,.22);border-radius:4px;color:var(--ink);font-family:inherit;transition:all .25s ease;}
   .scene-btn:hover{background:rgba(30,44,80,.72);border-color:rgba(170,200,255,.5);transform:translateY(-3px);}
   .scene-btn .ico{font-size:34px;display:block;margin-bottom:10px;filter:drop-shadow(0 0 12px rgba(160,190,255,.5));}
   .scene-btn b{display:block;font-weight:400;font-size:17px;letter-spacing:.18em;color:#e6ecfb;}
@@ -70,8 +75,9 @@
 <div id="interaction-text"></div>
 <div id="overlay">
   <h1>NIGHTFALL</h1>
-  <div class="tag">A MOONLIT WALK</div>
-  <div class="scenes">
+   <div class="tag">A MOONLIT WALK</div>
+   <button id="start-btn">Begin the walk</button>
+   <div class="scenes">
     <button class="scene-btn" id="btn-forest"><span class="ico">🌲</span><b>THE OLD FOREST</b>
       <span>A moonlit clearing, a still lake,<br/>and ten thousand fireflies.</span></button>
     <button class="scene-btn" id="btn-city"><span class="ico">🏙️</span><b>5TH &amp; MAIN</b>

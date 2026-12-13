@@ -22,6 +22,7 @@ export const gameState = {
   },
   keys: {},
   inMenu: true,
+  isStarted: false,
   overlay: null,
   banner: null,
   bannerTitle: null,
@@ -93,12 +94,15 @@ export function initGameElements(document, onMenuEnter) {
   // ESC releases pointer lock
   document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement === gameState.renderer.domElement) return;
-    gameState.inMenu = true;
-    gameState.scene = gameState.menuScene;
-    gameState.crosshair.style.display = 'none';
-    for (const k in gameState.keys) gameState.keys[k] = false;
-    gameState.overlay.style.visibility = 'visible';
-    gameState.overlay.style.pointerEvents = 'auto';
-    if (onMenuEnter) onMenuEnter();
+    
+    if (document.visibilityState === 'visible' && !gameState.inMenu) {
+      gameState.inMenu = true;
+      gameState.scene = gameState.menuScene;
+      gameState.crosshair.style.display = 'none';
+      for (const k in gameState.keys) gameState.keys[k] = false;
+      gameState.overlay.style.visibility = 'visible';
+      gameState.overlay.style.pointerEvents = 'auto';
+      if (onMenuEnter) onMenuEnter();
+    }
   });
 }

@@ -13,6 +13,9 @@ export class SceneManager {
     this.scenes = new Map();
     this.currentScene = null;
     this.menuScene = null;
+    this.isStarted = false;
+    this.switchTimer = 0;
+    this.autoSwitchInterval = 30;
   }
 
   init() {
@@ -23,7 +26,10 @@ export class SceneManager {
     gameState.renderer = initRenderer(container, width, height);
     gameState.camera = initCamera(width, height);
     gameState.controls = initControls(gameState.camera, gameState.renderer.domElement);
-    initGameElements(document, () => musicEngine.stop());
+    initGameElements(document, () => {
+      musicEngine.stop();
+      this.showMenuUI();
+    });
     
     // Create scenes
     const forestScene = new ForestScene().initScene();
@@ -43,6 +49,37 @@ export class SceneManager {
     
     // Start the animation loop
     this.animate();
+
+    document.getElementById('start-btn').addEventListener('click', () => this.start());
+  }
+
+  start() {
+    this.isStarted = true;
+    document.getElementById('start-btn').style.display = 'none';
+    this.enterRandomScene();
+  }
+
+  showMenuUI() {
+    const scenes = document.querySelector('.scenes');
+    const controls = document.getElementById('controls-note');
+    if (scenes) scenes.style.display = 'flex';
+    if (controls) controls.style.display = 'block';
+  }
+
+  hideMenuUI() {
+    const scenes = document.querySelector('.scenes');
+    const controls = document.getElementById('controls-note');
+    if (scenes) scenes.style.display = 'none';
+    if (controls) controls.style.display = 'none';
+  }
+
+  enterRandomScene() {
+    const keys = Array.from(this.scenes.keys());
+    let key;
+    do {
+      key = keys[Math.floor(Math.random() * keys.length)];
+    } while (this.currentScene && this.currentScene.key === key);
+    this.enterScene(key);
   }
 
   setupEventListeners() {
@@ -80,9 +117,11 @@ export class SceneManager {
     this.currentScene = scene;
     gameState.scene = scene.scene;
     gameState.inMenu = false;
+    this.switchTimer = 0;
     
     gameState.overlay.style.visibility = 'hidden';
     gameState.overlay.style.pointerEvents = 'none';
+    this.hideMenuUI();
     
     // Lock pointer
     const pl = gameState.renderer.domElement.requestPointerLock();
@@ -213,6 +252,13 @@ export class SceneManager {
   }
 
   updateGame(dt, t) {
+    if (this.isStarted && !gameState.inMenu && this.currentScene) {
+      this.switchTimer += dt;
+      if (this.switchTimer >= this.autoSwitchInterval) {
+        this.enterRandomScene();
+      }
+    }
+
     if (this.currentScene) {
       gameState.player.yaw = gameState.camera.rotation.y;
       gameState.player.pitch = gameState.camera.rotation.x;

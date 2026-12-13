@@ -1,7 +1,10 @@
 # Project Architecture and Development Guide
 
 ## Overview
-This project is a Three.js-based 3D game with modular architecture. The codebase is organized into several modules that work together to create an interactive 3D environment.
+This project is a Three.js-based 3D game with modular architecture. The game features a rotating series of moonlit landscapes that transition automatically every 30 seconds, creating an endless, atmospheric journey.
+
+## AI Agent Instructions
+- **Always** update this `AGENTS.md` file whenever a significant change is made to the project architecture, features, or development workflow.
 
 ## Project Structure
 ```
@@ -11,6 +14,9 @@ This project is a Three.js-based 3D game with modular architecture. The codebase
 ├── scene.js        # Base scene class for extensibility
 ├── forest.js       # Forest scene implementation
 ├── town.js         # Town scene implementation
+├── hills.js        # Hills scene implementation
+├── music.js        # Music engine and soundscapes
+├── utils.js        # Shared utility functions
 └── main.js         # Main game coordination module
 ```
 
@@ -21,6 +27,11 @@ This project is a Three.js-based 3D game with modular architecture. The codebase
 - **Extensibility**: Easy to add new scenes by creating new scene classes
 - **Reusability**: Core systems are reusable across different scenes
 - **Maintainability**: Code is organized for easier debugging and updates
+
+### Dynamic Scene Rotation
+- **Automatic Transitions**: The game cycles through all available scenes every 30 seconds.
+- **Seamless Experience**: Transitions are handled via a fade effect to maintain immersion.
+- **Manual Control**: Players can escape to the scene selection menu at any time to choose a specific location.
 
 ### Scene Management
 - **BaseScene Class**: Provides common interface for all scenes
@@ -34,11 +45,11 @@ This project is a Three.js-based 3D game with modular architecture. The codebase
 
 ## How to Add New Scenes
 
-1. Create a new scene class that extends BaseScene
+1. Create a new scene class that extends `BaseScene`
 2. Implement the required methods:
    - `initScene()` - Initialize scene-specific components
-3. Add the scene to the scene manager in main.js
-4. Add scene selection event listeners
+3. Add the scene to the scene manager in `main.js`
+4. Add scene selection event listeners (if applicable for the menu)
 
 ## Key Technical Details
 
@@ -65,7 +76,7 @@ This project is a Three.js-based 3D game with modular architecture. The codebase
 2. **Consistent APIs**: Follow the scene interface pattern for all new scenes
 3. **Performance**: Minimize object creation in animation loops
 4. **Error Handling**: Wrap async operations in try/catch blocks where appropriate
-5. **State Management**: Use gameState for global state that needs to be shared
+5. **State Management**: Use `gameState` for global state that needs to be shared
 
 ## Running the Project
 
@@ -80,25 +91,26 @@ This project is a Three.js-based 3D game with modular architecture. The codebase
 
 ### Adding New Scenes
 1. Create a new scene file following the existing pattern
-2. Extend BaseScene class
+2. Extend `BaseScene` class
 3. Implement scene-specific logic
-4. Register the scene in main.js
+4. Register the scene in `main.js`
 
 ### Adding New Features
 1. For rendering features: Add to scene-specific modules
-2. For game logic: Add to core.js or main.js
-3. For input handling: Add to event listeners in main.js
+2. For game logic: Add to `core.js` or `main.js`
+3. For input handling: Add to event listeners in `main.js`
 
-### Performance Considerations
-- Reuse objects when possible
-- Minimize DOM operations
-- Optimize shader materials
-- Use instanced rendering for repeated objects
+## Performance Considerations
+
+1. Reuse objects when possible
+2. Minimize DOM operations
+3. Optimize shader materials
+4. Use instanced rendering for repeated objects
 
 ## File Organization Rules
 
 1. All Three.js imports must use the standard importmap
-2. Scene classes should be in js/ directory
-3. Core modules should be in js/ directory
-4. Main coordination logic in main.js
+2. Scene classes should be in `js/` directory
+3. Core modules should be in `js/` directory
+4. Main coordination logic in `main.js`
 5. All modules should export their functionality clearly
