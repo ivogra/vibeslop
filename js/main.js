@@ -5,6 +5,7 @@ import { ForestScene } from './forest.js';
 import { TownScene } from './town.js';
 import { HillsScene } from './hills.js';
 import { makeMoon, makeSky, makeGlowTexture } from './utils.js';
+import { musicEngine } from './music.js';
 
 // Scene manager
 export class SceneManager {
@@ -22,7 +23,7 @@ export class SceneManager {
     gameState.renderer = initRenderer(container, width, height);
     gameState.camera = initCamera(width, height);
     gameState.controls = initControls(gameState.camera, gameState.renderer.domElement);
-    initGameElements(document);
+    initGameElements(document, () => musicEngine.stop());
     
     // Create scenes
     const forestScene = new ForestScene().initScene();
@@ -94,6 +95,13 @@ export class SceneManager {
     gameState.player.vy = 0;
     gameState.player.grounded = true;
     
+    // Start music
+    musicEngine.start();
+    const profile = scene.getMusicProfile();
+    if (profile) {
+      musicEngine.transitionTo(profile);
+    }
+
     gameState.camera.rotation.order = 'YXZ';
     gameState.camera.position.copy(gameState.player.pos);
     
@@ -115,8 +123,6 @@ export class SceneManager {
     dl.position.set(-30, 60, 20);
     scene.add(dl);
     
-
-    
     // Stone circle floor
     const disc = new THREE.Mesh(new THREE.CircleGeometry(14, 48), new THREE.MeshStandardMaterial({ color: 0x141a26, roughness: 0.95 }));
     disc.rotation.x = -Math.PI / 2;
@@ -136,8 +142,6 @@ export class SceneManager {
       p.castShadow = true;
       scene.add(p);
     }
-    
-
     
     const portal = (x, z, ry, color, label) => {
       const g = new THREE.Group();
@@ -176,7 +180,6 @@ export class SceneManager {
       glow.scale.set(9, 9, 1);
       g.add(glow);
       
-      // Sign
       const cv = document.createElement('canvas');
       cv.width = 512;
       cv.height = 128;
@@ -211,11 +214,9 @@ export class SceneManager {
 
   updateGame(dt, t) {
     if (this.currentScene) {
-      // Sync player rotation with camera
       gameState.player.yaw = gameState.camera.rotation.y;
       gameState.player.pitch = gameState.camera.rotation.x;
 
-      // movement input (camera-relative)
       let ix = 0, iz = 0;
       if (gameState.keys['KeyW'] || gameState.keys['ArrowUp']) iz += 1;
       if (gameState.keys['KeyS'] || gameState.keys['ArrowDown']) iz -= 1;
@@ -231,14 +232,12 @@ export class SceneManager {
         iz /= l;
         const sy = Math.sin(gameState.player.yaw);
         const cy = Math.cos(gameState.player.yaw);
-        // forward = (-sy, -cy) in xz ; right = (cy, -sy)
         gameState.player.pos.x += ((-sy) * iz + cy * ix) * spd * dt;
         gameState.player.pos.z += ((-cy) * iz - sy * ix) * spd * dt;
       }
       
       this.currentScene.collide(gameState.player.pos);
       
-      // vertical
       const gy = this.currentScene.groundY(gameState.player.pos.x, gameState.player.pos.z) + gameState.player.height;
       if (gameState.keys['Space'] && gameState.player.grounded) {
         gameState.player.vy = 4.6;
@@ -254,7 +253,6 @@ export class SceneManager {
         gameState.player.grounded = true;
       }
       
-      // head bob
       let bobT = 0;
       if (moving && gameState.player.grounded) bobT += dt * spd * 1.9;
       else bobT += dt * 0.6;
@@ -263,10 +261,7 @@ export class SceneManager {
       const bobX = Math.cos(bobT) * 0.02 * (moving ? 1 : 0.2);
       
       gameState.camera.position.set(gameState.player.pos.x + bobX, gameState.player.pos.y + bobY, gameState.player.pos.z);
-      // Camera rotation is handled by mouse look - do not override it here
-      // gameState.camera.rotation.set(gameState.player.pitch, gameState.player.yaw, 0);
       
-      // scene ticks
       for (const fn of this.currentScene.ticks) fn(t);
     }
   }
@@ -295,6 +290,5 @@ export class SceneManager {
   }
 }
 
-// Initialize the game
 const sceneManager = new SceneManager();
 sceneManager.init();

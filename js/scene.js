@@ -25,6 +25,11 @@ export class BaseScene {
     for (const fn of this.ticks) fn(t);
   }
 
+  // Method to return music profile
+  getMusicProfile() {
+    return null;
+  }
+
   dispose() {
     this.scene.traverse(obj => {
       if (obj.geometry) obj.geometry.dispose();

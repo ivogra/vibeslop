@@ -64,7 +64,7 @@ export function initControls(camera, domElement) {
 }
 
 // Initialize game elements
-export function initGameElements(document) {
+export function initGameElements(document, onMenuEnter) {
   gameState.overlay = document.getElementById('overlay');
   gameState.banner = document.getElementById('banner');
   gameState.bannerTitle = gameState.banner.querySelector('h1');
@@ -99,5 +99,6 @@ export function initGameElements(document) {
     for (const k in gameState.keys) gameState.keys[k] = false;
     gameState.overlay.style.visibility = 'visible';
     gameState.overlay.style.pointerEvents = 'auto';
+    if (onMenuEnter) onMenuEnter();
   });
 }

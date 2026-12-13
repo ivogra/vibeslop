@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { BaseScene } from './scene.js';
 import { gameState } from './core.js';
 import { makeMoon, makeSky } from './utils.js';
-
+import { PROFILES } from './music.js';
 
 
 function makeFarmhouse(scene, position, groundH) {
@@ -401,6 +401,21 @@ export class HillsScene extends BaseScene {
       // Keep player within bounds
       p.x = THREE.MathUtils.clamp(p.x, -400, 400);
       p.z = THREE.MathUtils.clamp(p.z, -400, 400);
+
+      // Farmhouse collision
+      const h = 2.5; // half size
+      if (p.x > -h && p.x < h && p.z > -h && p.z < h) {
+        const dLeft = p.x - (-h);
+        const dRight = h - p.x;
+        const dFront = p.z - (-h);
+        const dBack = h - p.z;
+
+        const minD = Math.min(dLeft, dRight, dFront, dBack);
+        if (minD === dLeft) p.x = -h;
+        else if (minD === dRight) p.x = h;
+        else if (minD === dFront) p.z = -h;
+        else p.z = h;
+      }
     }
 
     this.scene = scene;
@@ -421,5 +436,9 @@ export class HillsScene extends BaseScene {
         this.interactionText.classList.remove('show');
       }, 3000);
     }
+  }
+
+  getMusicProfile() {
+    return PROFILES.hills;
   }
 }
