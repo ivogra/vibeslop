@@ -11,6 +11,11 @@
 
 const STRUDEL_SRC = 'https://unpkg.com/@strudel/web@1.0.3';
 
+// Clean electric guitar for the hills profile, streamed from Dirt-Samples on
+// first use (see the license note in AGENTS.md). This repository ships without
+// an explicit LICENSE file, so confirm the terms before public distribution.
+const GUITAR_SAMPLE_URL = 'https://raw.githubusercontent.com/tidalcycles/dirt-samples/master/gtr/0001_cleanC.wav';
+
 export const PROFILES = {
   forest: {
     name: 'Forest',
@@ -88,36 +93,63 @@ stack(
 `
   },
   hills: {
-    name: 'Hills',
+    name: 'Hills · Seventeen Seconds',
+    // Cold, echo-drenched ambient in the style of The Cure's "Seventeen Seconds":
+    // sparse Dm drones, a slow bass pulse like A Forest, a clean electric guitar
+    // lost in delay, and ghostly motifs swallowed by reverb.
     code: `
-setcpm(72/4)
+setcpm(16)
+// Register the clean guitar sample. The URL must be single-quoted: the
+// transpiler rewrites double-quoted strings into mini-notation patterns.
+samples({ gtr: 'https://raw.githubusercontent.com/tidalcycles/dirt-samples/master/gtr/0001_cleanC.wav' });
 stack(
-  // warm sawtooth pads: Am - F - C - G, one chord per beat
-  note("[a3 c4 e4] [f3 a3 c4] [c4 e4 g4] [g3 b3 d4]")
-    .s("sawtooth")
-    .lpf(sine.range(450, 850).slow(4))
-    .lpq(0.8)
-    .attack(0.25).decay(0.4).sustain(0.55).release(1.5)
-    .gain(0.09)
-    .room(0.5),
-  // soft triangle bass on the roots
-  note("a2 f2 c2 g2")
+  // cold drone — Dm → Gm → Am → Bb, chords drifting slowly through a long hall
+  note("[d3 f3 a3] ~ ~ ~ [g3 b3 d4] ~ ~ ~")
     .s("triangle")
-    .lpf(240)
-    .attack(0.02).decay(0.5).sustain(0.4).release(0.6)
+    .fm(0.5).fmh(4)
+    .attack(2).decay(1).sustain(0.6).release(4)
+    .lpf(sine.range(480, 920).slow(6))
+    .gain(0.05)
+    .room(0.9),
+  // walking bass pulse through the dark — A Forest's low engine
+  note("d2 ~ d2 ~ g1 ~ d2")
+    .s("triangle")
+    .lpf(170)
+    .attack(0.03).decay(0.6).sustain(0.5).release(0.8)
+    .gain(0.14),
+  // ghostly echo motif — a few notes, then silence, repeated into the delay
+  note("~ f4 ~ e4 ~ d5")
+    .s("triangle")
+    .fm(0.3).fmh(1)
+    .attack(0.02).decay(0.4).sustain(0.2).release(2)
+    .lpf(3800)
+    .gain(0.04)
+    .room(0.85).delay(0.42),
+  // deep open-fifth swells like distant sirens
+  note("~ [d2 a2] ~ [g2 d3]")
+    .s("sine")
+    .fm(0.7).fmh(5)
+    .attack(1.6).decay(0.8).sustain(0.4).release(3)
+    .lpf(550)
+    .gain(0.035)
+    .room(0.9).delay(0.6),
+  // crackle shimmer of distant lights on the ridge
+  s("crackle*2")
+    .density("<0.01 0.03 0.02 0.05>")
+    .gain(0.08)
+    .room(0.8).delay(0.4),
+  // night wind over the hill
+  s("brown")
+    .attack(1).sustain(0.75).release(2.2)
+    .lpf(sine.range(190, 420).slow(9))
+    .gain(0.018),
+  // clean electric guitar — sparse phrases tuned to the Dm drone, drowned in delay like ghost solos.
+  // Rests/alternation live inside note(); s() takes a plain sound name only (no mini notation there).
+  note("~ <d5 c5> ~ ~ a4 <g4 e4>")
+    .s("gtr")
+    .room(0.8).delay(0.42)
+    .lpf(2800)
     .gain(0.16),
-  // off-beat bells
-  note("~ e5 ~ g5 ~ a5 ~ c6")
-    .s("sine")
-    .decay(0.12).release(1.6)
-    .gain(0.055)
-    .room(0.7).delay(0.28),
-  // distant lights twinkling on the ridge
-  note("e6 ~ ~ ~ a5 ~ ~ ~")
-    .s("sine")
-    .decay(0.1).release(2.2)
-    .gain(0.03)
-    .room(0.8).delay(0.4)
 )
 `
   },
@@ -250,6 +282,16 @@ class MusicEngine {
           await window.strudel.initAudio();
         }
         await waitForStrudelGlobals();
+        // Warm the clean-guitar sample once per session so a later switch to the
+        // hills scene doesn't wait for the fetch mid-transition. The profile
+        // re-registers it on entry, which is then a cache hit.
+        if (typeof window.samples === 'function') {
+          try {
+            window.samples({ gtr: GUITAR_SAMPLE_URL }).catch(() => {});
+          } catch (err) {
+            // Best-effort prefetch; the hills profile retries on entry.
+          }
+        }
       })();
       this.readyPromise.catch(() => {
         // Allow a retry on the next scene entry (e.g. transient network failure).

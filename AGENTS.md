@@ -104,7 +104,9 @@ A winding path climbs from the meadow to stone stairs that rise beside a hill hu
 - **Initialization sequence** (`ensureReady()`): inject CDN script → `window.initStrudel()` → install tempo shim → `window.strudel.initAudio()` (resumes the AudioContext; the start-button click provides user activation) → wait for the bundle's prebake to install pattern globals (`note`, `s`, `evaluate`, ...).
 - **Tempo shim** (`installTempoShim()`): `@strudel/web` does NOT install `setcpm`/`setcps` globally (only the REPL does), and the scheduler instance is private. The shim hooks `Cyclist.prototype.setPattern` (called by every `Pattern.play()`) to capture the scheduler, then exposes `setcpm`/`setcps` that call `scheduler.setCps()` with the same semantics as the REPL (`setcpm(x)` → `setCps(x/60)`). If a pattern calls `setcpm` before its first play, the value is stored as `window.__nfPendingCps` and applied when the scheduler is captured.
 - **Transitions**: `transitionTo()` calls `hush()` then `evaluate(code)` — an instant swap. Scene switches every 30 s therefore restart the soundtrack from the top of its cycle.
+- **Style note**: the `hills` profile emulates the cold, echo-drenched ambient of The Cure's *Seventeen Seconds* (slow Dm drones, bass pulse, delay-swallowed motifs, heavy reverb).
 - **Stop**: `stop()` (ESC → menu) calls `hush()`.
+- **Samples**: `@strudel/web` 1.0.3 ships no default sample maps (`registerSoundfonts()` is disabled in its prebake), so samples are streamed at play time. The hills profile registers a clean electric guitar from Dirt-Samples via `samples({ gtr: '<url>' })`; the transpiler wraps that call in `await`, and `ensureReady()` warms the URL once per session so scene switches don't stall on the fetch (subsequent registrations are cache hits). Gotchas: sample URLs must be **single-quoted** inside profile code — double quotes are rewritten to mini-notation parsing and fail on `/`. The `s()` argument is a plain sound name only (`/speed` suffixes work): put rests, alternations and chords inside `note("...")` and combine with `.s("gtr")`, which tunes the sample per note. Samples need network access at play time. Dirt-Samples has no explicit LICENSE file; verify terms before public distribution.
 - **Editing patterns**: patterns can be tweaked directly in the `PROFILES` code strings. Useful Strudel controls used here: `.s()` (waveform/noise source), `.attack()/.decay()/.sustain()/.release()` (envelope), `.lpf()/.lpq()` (filter), `.gain()`, `.room()` (reverb), `.delay()`, `.fm()/.fmh()` (FM synthesis), `sine.range(...).slow(n)` / per-pattern LFO signals, and Tidal mini-notation (`~` rest, `[]` chords, `<>` alternation, `*` speed-up). Full docs: https://strudel.cc/workshop/getting-started/
 
 ## Best Practices
@@ -122,6 +124,7 @@ A winding path climbs from the meadow to stone stairs that rise beside a hill hu
 |---|---|---|---|
 | three.js 0.160.0 | unpkg.com (importmap in index.html) | Page load | MIT |
 | @strudel/web 1.0.3 | unpkg.com (injected by music.js) | First "Begin the walk" click | AGPL-3.0 |
+| Dirt-Samples `gtr/0001_cleanC.wav` | raw.githubusercontent.com (tidalcycles/dirt-samples) | Hills profile, first use | No LICENSE file — verify before distributing |
 
 - The project has **no bundler/build step** — everything runs as native ES modules.
 - An **internet connection is required** at runtime.
