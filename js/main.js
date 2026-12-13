@@ -15,10 +15,13 @@ export class SceneManager {
 
   init() {
     // Initialize core systems
-    gameState.renderer = initRenderer();
-    gameState.camera = initCamera();
+    const container = document.getElementById('app');
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    gameState.renderer = initRenderer(container, width, height);
+    gameState.camera = initCamera(width, height);
     gameState.controls = initControls(gameState.camera, gameState.renderer.domElement);
-    initGameElements();
+    initGameElements(document);
     
     // Create scenes
     const forestScene = new ForestScene().initScene();
@@ -31,6 +34,7 @@ export class SceneManager {
     
     // Set up menu scene - we'll use a simpler approach
     this.menuScene = this.buildMenu();
+    gameState.menuScene = this.menuScene;
     
     // Initialize the game
     this.setupEventListeners();
@@ -67,6 +71,10 @@ export class SceneManager {
     const scene = this.scenes.get(key);
     if (!scene) return;
     
+    if (this.currentScene && typeof this.currentScene.dispose === 'function') {
+      this.currentScene.dispose();
+    }
+
     this.currentScene = scene;
     gameState.scene = scene.scene;
     gameState.inMenu = false;
@@ -280,6 +288,10 @@ export class SceneManager {
 
   updateGame(dt, t) {
     if (this.currentScene) {
+      // Sync player rotation with camera
+      gameState.player.yaw = gameState.camera.rotation.y;
+      gameState.player.pitch = gameState.camera.rotation.x;
+
       // movement input (camera-relative)
       let ix = 0, iz = 0;
       if (gameState.keys['KeyW'] || gameState.keys['ArrowUp']) iz += 1;

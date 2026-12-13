@@ -25,7 +25,28 @@ export class BaseScene {
     for (const fn of this.ticks) fn(t);
   }
 
-  // Method to be implemented by subclasses
+  dispose() {
+    this.scene.traverse(obj => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        if (Array.isArray(obj.material)) {
+          obj.material.forEach(m => this._disposeMaterial(m));
+        } else {
+          this._disposeMaterial(obj.material);
+        }
+      }
+    });
+  }
+
+  _disposeMaterial(material) {
+    material.dispose();
+    for (const key in material) {
+      if (material[key] && material[key].isTexture) {
+        material[key].dispose();
+      }
+    }
+  }
+
   render() {
     // Default implementation - can be overridden
   }

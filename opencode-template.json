@@ -19,6 +19,9 @@
             "unsloth/Qwen3.8-27B-GGUF": {
                 "name": "Qwen3.8",
                 "context": 45056
+            },
+            "unsloth/gemma-4-26B-A4B-it-GGUF": {
+                "name": "Gemma4"
             }
 
         }

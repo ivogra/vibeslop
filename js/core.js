@@ -27,29 +27,32 @@ export const gameState = {
   bannerTitle: null,
   bannerSub: null,
   crosshair: null,
-  fade: null
+  fade: null,
+  menuScene: null
 };
 
 // Initialize renderer
-export function initRenderer() {
+export function initRenderer(container, width, height) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(width, height);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
-  document.getElementById('app').appendChild(renderer.domElement);
+  container.appendChild(renderer.domElement);
   return renderer;
 }
 
 // Initialize camera
-export function initCamera() {
-  const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 2000);
-  addEventListener('resize', () => {
-    camera.aspect = innerWidth / innerHeight;
+export function initCamera(width, height) {
+  const camera = new THREE.PerspectiveCamera(70, width / height, 0.1, 2000);
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
-    gameState.renderer.setSize(innerWidth, innerHeight);
+    if (gameState.renderer) {
+      gameState.renderer.setSize(window.innerWidth, window.innerHeight);
+    }
   });
   return camera;
 }
@@ -61,7 +64,7 @@ export function initControls(camera, domElement) {
 }
 
 // Initialize game elements
-export function initGameElements() {
+export function initGameElements(document) {
   gameState.overlay = document.getElementById('overlay');
   gameState.banner = document.getElementById('banner');
   gameState.bannerTitle = gameState.banner.querySelector('h1');
@@ -70,22 +73,13 @@ export function initGameElements() {
   gameState.fade = document.getElementById('fade');
   
   // Set up event listeners
-  addEventListener('keydown', (e) => {
+  window.addEventListener('keydown', (e) => {
     if (e.code === 'Space') e.preventDefault();
     gameState.keys[e.code] = true;
   });
   
-  addEventListener('keyup', (e) => {
+  window.addEventListener('keyup', (e) => {
     gameState.keys[e.code] = false;
-  });
-  
-  // Set up mouse movement for camera rotation (this was the original approach)
-  addEventListener('mousemove', (e) => {
-    if (document.pointerLockElement !== gameState.renderer.domElement) return;
-    
-    // Update player yaw and pitch based on mouse movement
-    gameState.player.yaw -= e.movementX * 0.0021;
-    gameState.player.pitch = Math.max(-1.45, Math.min(1.45, gameState.player.pitch - e.movementY * 0.0021));
   });
   
   // Set up pointer lock controls
