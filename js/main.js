@@ -4,6 +4,7 @@ import { initRenderer, initCamera, initControls, initGameElements, gameState } f
 import { ForestScene } from './forest.js';
 import { TownScene } from './town.js';
 import { HillsScene } from './hills.js';
+import { makeMoon, makeSky, makeGlowTexture } from './utils.js';
 
 // Scene manager
 export class SceneManager {
@@ -114,69 +115,7 @@ export class SceneManager {
     dl.position.set(-30, 60, 20);
     scene.add(dl);
     
-    // Sky function (inline version from original)
-    const makeSky = (scene) => {
-      const N = 1600;
-      const pos = new Float32Array(N * 3);
-      const col = new Float32Array(N * 3);
-      for (let i = 0; i < N; i++) {
-        const th = Math.random() * Math.PI * 2;
-        const ph = Math.acos(Math.random() * 0.94 + 0.06);
-        const r = 900;
-        pos[i * 3] = r * Math.sin(ph) * Math.cos(th);
-        pos[i * 3 + 1] = r * Math.cos(ph) + 40;
-        pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
-        const b = Math.random() * 0.55 + 0.45;
-        const warm = Math.random() < 0.12;
-        col[i * 3] = b * (warm ? 1 : 0.82);
-        col[i * 3 + 1] = b * 0.92;
-        col[i * 3 + 2] = b * (warm ? 0.72 : 1);
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 1.7, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.9, fog: false })));
-    };
-    
-    makeSky(scene);
-    
-    // Moon function (inline version from original)
-    const makeMoon = (scene, dir) => {
-      const d = dir.clone().normalize();
-      const moon = new THREE.Mesh(new THREE.SphereGeometry(30, 32, 32), new THREE.MeshBasicMaterial({ color: 0xf4f1e4, fog: false }));
-      moon.position.copy(d).multiplyScalar(650);
-      scene.add(moon);
-      // Inline version of makeGlowTexture to avoid scope issues
-      const makeGlowTexture = (color = '255,255,255') => {
-        const c = document.createElement('canvas');
-        c.width = 256;
-        c.height = 256;
-        const ctx = c.getContext('2d');
-        const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-        g.addColorStop(0, `rgba(${color},1)`);
-        g.addColorStop(0.3, `rgba(${color},0.45)`);
-        g.addColorStop(0.65, `rgba(${color},0.1)`);
-        g.addColorStop(1, `rgba(${color},0)`);
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, 256, 256);
-        const t = new THREE.CanvasTexture(c);
-        t.colorSpace = THREE.SRGBColorSpace;
-        return t;
-      };
-      const tex = makeGlowTexture();
-      const mk = (s, o) => {
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: o, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
-        sp.scale.setScalar(s);
-        sp.position.copy(moon.position);
-        scene.add(sp);
-        return sp;
-      };
-      mk(300, .85);
-      mk(640, .22);
-      return d;
-    };
-    
-    makeMoon(scene, new THREE.Vector3(-0.25, 0.42, 0.87).normalize());
+
     
     // Stone circle floor
     const disc = new THREE.Mesh(new THREE.CircleGeometry(14, 48), new THREE.MeshStandardMaterial({ color: 0x141a26, roughness: 0.95 }));
@@ -198,23 +137,7 @@ export class SceneManager {
       scene.add(p);
     }
     
-    // Portals - simplified version
-    const makeGlowTexture = (color = '255,255,255') => {
-      const c = document.createElement('canvas');
-      c.width = 256;
-      c.height = 256;
-      const ctx = c.getContext('2d');
-      const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-      g.addColorStop(0, `rgba(${color},1)`);
-      g.addColorStop(0.3, `rgba(${color},0.45)`);
-      g.addColorStop(0.65, `rgba(${color},0.1)`);
-      g.addColorStop(1, `rgba(${color},0)`);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 256, 256);
-      const t = new THREE.CanvasTexture(c);
-      t.colorSpace = THREE.SRGBColorSpace;
-      return t;
-    };
+
     
     const portal = (x, z, ry, color, label) => {
       const g = new THREE.Group();
