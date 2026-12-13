@@ -6,5 +6,5 @@
         "version": "22"
     }
   },
-  "postCreateCommand": "npm install -g opencode-ai"
+  "postCreateCommand": "npm install -g opencode-ai && npx playwright install --with-deps chromium"
 }

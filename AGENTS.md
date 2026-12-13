@@ -15,9 +15,16 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 ├── forest.js       # Forest scene implementation
 ├── town.js         # Town scene implementation
 ├── hills.js        # Hills scene implementation
+├── hillpath.js     # Hillside path clearing scene implementation
 ├── music.js        # Strudel-powered music engine + per-scene pattern profiles
 ├── utils.js        # Shared utility functions
 └── main.js         # Main game coordination module
+/tests/
+├── run.mjs                   # test runner → npm test
+├── hillpath-layout.test.mjs  # deterministic THE RIDGEWAY geometry/walkability assertions
+└── smoke/                    # headless-browser walkthrough → npm run smoke
+    ├── ridgeway-smoke.mjs    # starts the game, walks to the ridge, pixel-checks frames
+    └── png-stats.mjs         # dependency-free screenshot decoder + frame stats
 ```
 
 ## Key Features
@@ -37,6 +44,14 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 - **BaseScene Class**: Provides common interface for all scenes
 - **Scene Factory Pattern**: Scene creation follows a consistent pattern
 - **Dynamic Loading**: Scenes can be added/removed dynamically
+
+### THE RIDGEWAY (`hillpath`) Scene Layout
+A winding path climbs from the meadow to stone stairs that rise beside a hill hut, ending in a gravel clearing ringed by forest.
+- **Terrain is one continuous height field** (`groundH` = natural base + undulation + detail noise + building pad + a walkable "shelf"): stepped stair treads and the clearing plateau are embedded directly into the mesh, so no floating stairs or props — every rise ≤ 0.216 m is auto-climbed by the movement snap in `main.js`.
+- **Stair axis** (`ry = -0.6435`, direction vector `d`): aligned with the hill's natural grade; the hut sits on the right-hand (`nr`) side at offset 10 m, the gravel clearing centre along the axis beyond the stair head.
+- **Sides matter**: signed lateral offset from the main path — positive = open meadow (left), negative = building/forest side. The flank forest rectangle and shrub patch live only on the negative side; the left slope stays grassy with fireflies.
+- **Lockable constants** in `initScene()`: tread 0.45 m × 16 steps, clearing ellipse 9 × 6.5 m, hut footprint 8 × 5 m — keep-outs (`keepOut`) protect path/stair corridor, clearing interior and building pad from trees and shrubs.
+- **Gravel disc and dirt border** are terrain-conforming fans sampled from `groundH` (never float over the ramp at the clearing rim); gravel texture uses planar UVs so it tiles across the whole footprint.
 
 ### Three.js Integration
 - All modules properly import Three.js
@@ -123,6 +138,27 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
    - Press `1`/`2`/`3` or wait 30 s → soundtrack swaps instantly per scene
    - Press `ESC` → music stops; picking a scene restarts it
    - Console shows no `Strudel pattern error` or `Strudel music unavailable` warnings
+
+## Automated Tests
+
+**Run after any change that touches `js/` — at minimum `npm test`:**
+
+```bash
+npm test    # syntax-check every module + deterministic THE RIDGEWAY layout checks (no dependencies)
+npm run smoke   # optional, heavy: headless Chromium walks the ridgeway scene and pixel-checks frames
+```
+
+- `npm test` is fast, dependency-free and reproducible. It asserts the hillpath scene is walkable
+  (stair rises ≤ the movement snap), terrain-consistent, and that forest/fireflies/shrubs stay inside
+  their side rules. Layout constants are read from `js/hillpath.js` via regex, so retyping one fails
+  the test loudly; if you restructure the scene's mirrored math (`shelf`, `keepOut`, `sideOfPath`…),
+  update `tests/hillpath-layout.test.mjs` too.
+- `npm run smoke` needs a running server (`npm run dev`) plus Playwright (already a devDependency)
+  with Chromium installed (`npx playwright install --with-deps chromium`). Screenshots and the result
+  JSON land in gitignored `tests/out/`. It fails on any page/console error, blank frames, a camera
+  that never moved during the walk, or a frozen render loop at the end. Holding W blindly can stall
+  against a tree — normal gameplay; the test asserts movement happened and the scene stays alive.
+- Details: `tests/README.md`.
 
 ## Extending the Project
 

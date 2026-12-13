@@ -120,6 +120,42 @@ stack(
     .room(0.8).delay(0.4)
 )
 `
+  },
+  hillpath: {
+    name: 'Ridgeway',
+    code: `
+setcpm(22)
+stack(
+  // airy pads wandering Dm - G - F - Em up the slope
+  note("[d3 a3 d4] ~ [g3 b3 e4] ~ [f3 c4 f4] ~ [e3 b3 e4]")
+    .s("triangle")
+    .attack(0.5).decay(0.6).sustain(0.4).release(2.4)
+    .lpf(sine.range(650, 1150).slow(9))
+    .gain(0.07)
+    .room(0.6),
+  // slow sub under the hill
+  note("d2 ~ ~ a1")
+    .s("sine")
+    .lpf(150)
+    .attack(0.8).release(3)
+    .gain(0.11),
+  // sparse shimmer on the ridge, high and bathed in delay
+  note("~ f6 ~ a5 ~ e6")
+    .s("sine")
+    .decay(0.1).release(2)
+    .gain(0.04)
+    .room(0.8).delay(0.37),
+  // grass rustling along the path
+  s("crackle*4")
+    .density("<0.02 0.06 0.03 0.05>")
+    .gain(0.16),
+  // wind through the tree belt
+  s("brown")
+    .attack(1).sustain(0.7).release(2)
+    .lpf(350)
+    .gain(0.02)
+)
+`
   }
 };
 

@@ -4,6 +4,7 @@ import { initRenderer, initCamera, initControls, initGameElements, gameState } f
 import { ForestScene } from './forest.js';
 import { TownScene } from './town.js';
 import { HillsScene } from './hills.js';
+import { HillPathScene } from './hillpath.js';
 import { makeMoon, makeSky, makeGlowTexture } from './utils.js';
 import { musicEngine } from './music.js';
 
@@ -35,10 +36,12 @@ export class SceneManager {
     const forestScene = new ForestScene().initScene();
     const townScene = new TownScene().initScene();
     const hillsScene = new HillsScene().initScene();
+    const hillpathScene = new HillPathScene().initScene();
     
     this.scenes.set('forest', forestScene);
     this.scenes.set('town', townScene);
     this.scenes.set('hills', hillsScene);
+    this.scenes.set('hillpath', hillpathScene);
     
     // Set up menu scene - we'll use a simpler approach
     this.menuScene = this.buildMenu();
@@ -87,6 +90,7 @@ export class SceneManager {
     document.getElementById('btn-forest').addEventListener('click', () => this.enterScene('forest'));
     document.getElementById('btn-city').addEventListener('click', () => this.enterScene('town'));
     document.getElementById('btn-hills').addEventListener('click', () => this.enterScene('hills'));
+    document.getElementById('btn-hillpath').addEventListener('click', () => this.enterScene('hillpath'));
     
     // Keyboard controls
     addEventListener('keydown', (e) => {
@@ -101,6 +105,10 @@ export class SceneManager {
       } else if (e.code === 'Digit3' || e.code === 'Numpad3') {
         if (this.currentScene && this.currentScene.key !== 'hills') {
           this.enterScene('hills');
+        }
+      } else if (e.code === 'Digit4' || e.code === 'Numpad4') {
+        if (this.currentScene && this.currentScene.key !== 'hillpath') {
+          this.enterScene('hillpath');
         }
       }
     });

@@ -1,0 +1,47 @@
+# Tests
+
+Two layers, both runnable without a bundler or build step (the repo runs as native ES modules).
+
+## `npm test` — deterministic checks (no dependencies)
+
+Runs `tests/run.mjs`:
+
+1. **syntax check** — `node --check` on every module in `js/`
+2. **THE RIDGEWAY layout checks** (`hillpath-layout.test.mjs`) — seeded, reproducible assertions:
+   - stairs are walkable (every rise ≤ the movement-snap step of `main.js`), tread surfaces match the terrain exactly
+   - flank forest fills its band only on the building/forest side of the path, never crowds the hut, starts above the hill's rise threshold
+   - clearing ring leaves an opening facing the stairs; fireflies and shrub patch fit inside keep-outs
+   - the main path meets the stair axis cleanly with a walkable gradient
+
+`hillpath-layout.test.mjs` mirrors the scene's terrain/shelf/tree math. Layout **constants** are
+regex-extracted from `js/hillpath.js`, so renaming or retyping one (e.g. `GRAVEL`, `STAIR_TREAD`)
+fails the test loudly. If you restructure the mirrored *functions* (`shelf`, `keepOut`, `sideOfPath`…),
+update this file too — until then it can silently drift from the scene.
+
+## `npm run smoke` — headless-browser walkthrough (optional, heavy)
+
+Launches Chromium via Playwright, starts the game with a real click (so Strudel audio can initialise),
+switches to THE RIDGEWAY with key `4`, and walks toward the stairs while capturing screenshots into
+`tests/out/` (gitignored). Pass criteria:
+
+- every frame renders (not blank/black)
+- the camera actually moved during the walk (peak frame-to-frame luma delta > 2)
+- the render loop is still alive at the end (idle animation keeps frames changing, delta > 0.02)
+- no page/console errors
+
+A JSON summary lands in `tests/out/smoke-result.json`. Holding W blindly can stall against a tree or
+map edge — that's normal gameplay, not a failure; a real player steers around obstacles with the mouse.
+
+Requirements:
+- a local server serving the repo on port 8000 — `npm run dev` (pass `--port=NNN` to override)
+- Playwright is already a devDependency here (`npm i` if missing); make sure its Chromium is installed:
+  ```bash
+  npx playwright install --with-deps chromium   # --with-deps installs the system libs too
+  ```
+
+Internet is required by both layers at runtime (three.js and Strudel come from CDNs); if Strudel's CDN
+is unreachable the smoke test still passes but logs a music-fallback warning.
+
+## Output
+
+Screenshots, `smoke-result.json` and anything else generated live in `tests/out/`, which is gitignored.

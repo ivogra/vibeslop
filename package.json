@@ -4,9 +4,14 @@
   "description": "Modular Three.js game",
   "scripts": {
     "start": "npx serve .",
-    "dev": "npx http-server -p 8000"
+    "dev": "npx http-server -p 8000",
+    "test": "node tests/run.mjs",
+    "smoke": "node tests/smoke/ridgeway-smoke.mjs"
   },
   "dependencies": {
     "http-server": "^14.1.1"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
   }
 }
