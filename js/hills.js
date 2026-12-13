@@ -1,6 +1,7 @@
 // Hills scene implementation
 import * as THREE from 'three';
 import { BaseScene } from './scene.js';
+import { gameState } from './core.js';
 
 function canvasTex(w, h, draw) {
   const c = document.createElement('canvas');
@@ -60,9 +61,107 @@ function makeMoon(scene, dir) {
   return d;
 }
 
+function makeFarmhouse(scene, position, groundH) {
+  const group = new THREE.Group();
+  const halfSize = 2.5;
+
+  // Sample terrain height at footprint corners
+  const heights = [
+    groundH(position.x - halfSize, position.z - halfSize),
+    groundH(position.x + halfSize, position.z - halfSize),
+    groundH(position.x - halfSize, position.z + halfSize),
+    groundH(position.x + halfSize, position.z + halfSize),
+    groundH(position.x, position.z)
+  ];
+  const minH = Math.min(...heights);
+  const maxH = Math.max(...heights);
+
+  // Foundation
+  const foundationHeight = maxH - minH;
+  if (foundationHeight > 0.01) {
+    const foundation = new THREE.Mesh(
+      new THREE.BoxGeometry(5.2, foundationHeight, 5.2),
+      new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 1 })
+    );
+    foundation.position.set(position.x, minH + foundationHeight / 2, position.z);
+    foundation.castShadow = true;
+    foundation.receiveShadow = true;
+    scene.add(foundation);
+  }
+
+  // Walls
+  const walls = new THREE.Mesh(
+    new THREE.BoxGeometry(5, 4, 5),
+    new THREE.MeshStandardMaterial({ color: 0x3d2b1f, roughness: 1 })
+  );
+  walls.position.y = 2;
+  walls.castShadow = true;
+  walls.receiveShadow = true;
+  group.add(walls);
+
+  // Roof
+  const roof = new THREE.Mesh(
+    new THREE.ConeGeometry(4, 3, 4),
+    new THREE.MeshStandardMaterial({ color: 0x2b1d14, roughness: 1 })
+  );
+  roof.position.y = 5.5;
+  roof.rotation.y = Math.PI / 4;
+  roof.castShadow = true;
+  roof.receiveShadow = true;
+  group.add(roof);
+
+  // Door
+  const door = new THREE.Mesh(
+    new THREE.BoxGeometry(1, 2, 0.1),
+    new THREE.MeshStandardMaterial({ color: 0x1a0f0a, roughness: 1 })
+  );
+  door.position.set(0, 1, 2.51);
+  door.castShadow = true;
+  door.receiveShadow = true;
+  group.add(door);
+
+  // Windows
+  const windowGeo = new THREE.PlaneGeometry(0.8, 0.8);
+  const windowMat = new THREE.MeshStandardMaterial({ 
+    color: 0xffe48d, 
+    emissive: 0xffe48d, 
+    emissiveIntensity: 0.5,
+    side: THREE.DoubleSide
+  });
+
+  const windowPositions = [
+    [0.8, 2.0, 2.515],   // Front right
+    [-0.8, 2.0, 2.515],  // Front left
+  ];
+
+  windowPositions.forEach(pos => {
+    const win = new THREE.Mesh(windowGeo, windowMat);
+    win.position.set(pos[0], pos[1], pos[2]);
+    if (Math.abs(pos[0]) > 1.0) {
+      win.rotation.y = Math.PI / 2;
+    }
+    win.castShadow = true;
+    win.receiveShadow = true;
+    group.add(win);
+  });
+
+  // Interior Light
+  const interiorLight = new THREE.PointLight(0xffe48d, 0.8, 8);
+  interiorLight.position.set(0, 2, 0);
+  group.add(interiorLight);
+
+  group.position.set(position.x, maxH, position.z);
+  scene.add(group);
+
+  return { group, doorPos: new THREE.Vector3(position.x, maxH + 1, position.z + 2.51) };
+}
+
 export class HillsScene extends BaseScene {
   constructor() {
     super('hills', 'THE STEEP HILL', 'a grassy slope · a forest at the top · lights in the distance');
+    this.doorPos = new THREE.Vector3();
+    this.lastEState = false;
+    this.interactionText = null;
   }
 
   initScene() {
@@ -335,8 +434,24 @@ export class HillsScene extends BaseScene {
     flies.frustumCulled = false;
     scene.add(flies);
 
+    // --- farmhouse ---
+    const farmhousePos = new THREE.Vector3(0, groundH(0, 0), 0);
+    const { group, doorPos } = makeFarmhouse(scene, farmhousePos, groundH);
+    this.doorPos = doorPos;
+    this.interactionText = document.getElementById('interaction-text');
+
     // --- per-frame updates + collision ---
-    const ticks = [t => { fMat.uniforms.uTime.value = t; }];
+    const ticks = [
+      t => { fMat.uniforms.uTime.value = t; },
+      t => {
+        const dist = gameState.player.pos.distanceTo(this.doorPos);
+        const isEPressed = gameState.keys['KeyE'];
+        if (dist < 4 && isEPressed && !this.lastEState) {
+          this.showInteractionText("The farmhouse looks quiet. The door is locked.");
+        }
+        this.lastEState = isEPressed;
+      }
+    ];
     function collide(p) {
       // Keep player within bounds
       p.x = THREE.MathUtils.clamp(p.x, -400, 400);
@@ -351,5 +466,15 @@ export class HillsScene extends BaseScene {
     this.ticks = ticks;
     
     return this;
+  }
+
+  showInteractionText(msg) {
+    if (this.interactionText) {
+      this.interactionText.textContent = msg;
+      this.interactionText.classList.add('show');
+      setTimeout(() => {
+        this.interactionText.classList.remove('show');
+      }, 3000);
+    }
   }
 }
