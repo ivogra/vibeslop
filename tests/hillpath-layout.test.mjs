@@ -78,6 +78,9 @@ function shelf(x, z) {
 }
 const groundH = (x, z) => nat(x, z) + FL_B(x, z) + shelf(x, z);
 
+const OV_OFF = +grab(/const OV_OFF\s*=\s*rEdge\s*-\s*(-?[\d.]+)/, 'OV_OFF')[1];
+const OV = { x: G.x + d.x * OV_OFF, z: G.z + d.z * OV_OFF };   // stone oven on the far (moon-facing) rim, on axis d
+
 function sideOfPath(x, z) {
   let best = Infinity, bx = 0, bz = 0, bdx = 1, bdz = 0;
   for (let i = 0; i < MAIN_PATH.length - 1; i++) {
@@ -177,6 +180,9 @@ check('shrub-patch-clear', vegBad <= 40, `${vegBad}/400 shrub/flower samples blo
 check('path-slope', pSlope < 0.6, `steepest path gradient ${pSlope.toFixed(3)}`);
 check('path-foot-clearance', minFoot > 3.0, `path passes ${(minFoot).toFixed(2)} m from the stair foot`);
 check('path-meets-stairs', Math.abs(endSide) < 0.1, `main path ends on the stair axis (lateral offset ${endSide.toFixed(2)} m)`);
+
+const ovS = (OV.x - FA0.x) * d.x + (OV.z - FA0.z) * d.z;       // oven centre along the stair axis from its foot
+check('oven-far-end', Math.abs(ovS - Dg - OV_OFF) < 0.5 && ovS > RUN + TRAMP, `oven sits ${(Dg + OV_OFF).toFixed(1)} m up the axis on the flat far (moon-facing) end, opposite the stairs`);
 
 console.log('metrics:', JSON.stringify({ H: +H.toFixed(3), feetBase: +feetBase.toFixed(3), TRAMP: +TRAMP.toFixed(1), S_END: +S_END.toFixed(1), G, BC }));
 if (fails) { console.error(`\n${fails} check(s) failed — see tests/README.md`); process.exitCode = 1; }
