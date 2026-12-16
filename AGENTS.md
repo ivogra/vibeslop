@@ -18,8 +18,13 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 ├── hills.js        # Hills scene implementation
 ├── hillpath.js     # Hillside path clearing scene implementation
 ├── graveyard.js    # Graveyard scene implementation (interactive digging with E)
+├── buildings.js    # Prop builders shared by scenes (stone hut, bread oven — from hillpath)
 ├── music.js        # Strudel-powered music engine + per-scene pattern profiles
-├── utils.js        # Shared helpers: canvas textures, makeSky/makeMoon, setupMoonlight, makePines, makeFireflies
+├── mathx.js        # Tiny math helpers (clamp01, smooth)
+├── textures.js     # Canvas texture factory + glow sprites
+├── environment.js  # Night sky rig: NIGHT_SKY colour, fog/background, starfield, moon+glow, moonlight lighting
+├── worldgen.js     # Static scenery builders: terrain, rocks, pines, shader fireflies
+├── collide.js      # Runtime collision push-outs (circle + AABB)
 └── main.js         # Main game coordination module
 /tests/
 ├── run.mjs                   # test runner → npm test
@@ -55,7 +60,7 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 
 ### Scene Lifecycle
 - All five scenes are constructed once in `SceneManager.init()` and stored in the persistent `scenes` Map. They are reused by the 30 s auto-switcher and by menu re-selection, so `enterScene()` never disposes the outgoing scene — `BaseScene` has no `dispose()`/`render()` hooks. Do not add disposal logic to scene switching or dispose a scene that will be shown again.
-- Shared scene scaffolding lives in `js/utils.js`: `setupMoonlight(scene, opts)` (hemisphere + shadow-casting directional rig, returns the moon direction), `makePines(scene, positions, groundH)`, and `makeFireflies(scene, { count, fill, ... })` — scenes pass a `fill(i, pos, phases, speeds)` callback that returns `false` to reject a sample; the geometry is sized to only placed points.
+- Shared scene scaffolding is split across focused modules (there is no `utils.js` any more): `js/environment.js` — `NIGHT_SKY` (the shared deep-navy sky/fog colour every scene uses so horizons read consistently), `setupAtmosphere(scene, fogHex = NIGHT_SKY, density)`, `makeSky(scene)` starfield, `makeMoon(scene, dir)` disc + glow sprites, and `setupMoonlight(scene, opts)` (hemisphere fill + shadow-casting directional rig, returns the moon direction). `js/worldgen.js` — static-scenery builders: `makeTerrain(scene, groundH, opts)` (displaced PlaneGeometry with optional per-vertex colour callback), `makeRocks`, `makePines(scene, positions, groundH, opts)` (positions may be `[x, z]` pairs or `{x, z}` objects), and the shader fireflies `makeFireflies(scene, { count, fill, ... })` / `makeMeadowFireflies(scene, count)` — `fill(i, pos, phases, speeds)` returns `false` to reject a sample; geometry is sized to only placed points. Runtime collision push-outs live in `js/collide.js`: `circleCollide(p, colliders, margin=0.35)` / `boxCollide(p, b)`. Tiny math helpers (`clamp01`, `smooth`) are in `js/mathx.js`; canvas textures/glow sprites in `js/textures.js`. Prop builders for recurring structures live in `js/buildings.js`: `buildHut(scene, cfg)` (plank walls with door/window openings, shield sign, thatched roof) and `buildOven(scene, cfg)` (stone bread oven), currently used by THE RIDGEWAY.
 
 ### THE RIDGEWAY (`hillpath`) Scene Layout
 A winding path climbs from the meadow to stone stairs that rise beside a hill hut, ending in a gravel clearing ringed by forest.
@@ -117,6 +122,7 @@ A fenced burial ground under a full moon: weathered headstones, flat mounds and 
 ### Music System (`music.js`)
 - **`PROFILES`**: Map of scene key → `{ name, code }`. Each `code` string is a complete Strudel snippet starting with `setcpm(...)` and containing a `stack(...)` of pattern layers.
 - **`musicEngine` singleton** (exported): same API as before — `start()`, `transitionTo(profile)`, `stop()`. `main.js` calls these on scene entry/exit; no changes were needed there.
+- `BaseScene.getMusicProfile()` defaults to `PROFILES[this.key] || null`; a scene only overrides it when its key doesn't match the profile or it needs tuning.
 - **Initialization sequence** (`ensureReady()`): inject CDN script → `window.initStrudel()` → install tempo shim → `window.strudel.initAudio()` (resumes the AudioContext; the start-button click provides user activation) → wait for the bundle's prebake to install pattern globals (`note`, `s`, `evaluate`, ...).
 - **Tempo shim** (`installTempoShim()`): `@strudel/web` does NOT install `setcpm`/`setcps` globally (only the REPL does), and the scheduler instance is private. The shim hooks `Cyclist.prototype.setPattern` (called by every `Pattern.play()`) to capture the scheduler, then exposes `setcpm`/`setcps` that call `scheduler.setCps()` with the same semantics as the REPL (`setcpm(x)` → `setCps(x/60)`). If a pattern calls `setcpm` before its first play, the value is stored as `window.__nfPendingCps` and applied when the scheduler is captured.
 - **Transitions**: `transitionTo()` calls `hush()` then `evaluate(code)` — an instant swap. Scene switches every 30 s therefore restart the soundtrack from the top of its cycle.

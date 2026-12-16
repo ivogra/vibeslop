@@ -6,7 +6,8 @@ import { TownScene } from './town.js';
 import { HillsScene } from './hills.js';
 import { HillPathScene } from './hillpath.js';
 import { GraveyardScene } from './graveyard.js';
-import { makeMoon, makeSky, makeGlowTexture } from './utils.js';
+import { makeMoon, makeSky } from './environment.js';
+import { makeGlowTexture } from './textures.js';
 import { musicEngine } from './music.js';
 
 function hideInteractHint() {

@@ -1,5 +1,6 @@
 // Base scene class
 import * as THREE from 'three';
+import { PROFILES } from './music.js';
 
 export class BaseScene {
   constructor(key, name, sub) {
@@ -20,9 +21,10 @@ export class BaseScene {
     throw new Error('initScene method must be implemented by subclass');
   }
 
-  // Method to return music profile
+  // Music profile for this scene. Defaults to PROFILES[this.key] — a scene only
+  // overrides it when its key doesn't match the profile (or it needs tuning).
   getMusicProfile() {
-    return null;
+    return PROFILES[this.key] || null;
   }
 
   // Bottom-of-screen HUD message for every scene. `msg` is a string (use "\n"

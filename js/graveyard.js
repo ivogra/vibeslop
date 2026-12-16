@@ -3,11 +3,10 @@
 // pressing E swings it into a fresh grave (hole, dirt mound, wooden stake).
 import * as THREE from 'three';
 import { BaseScene } from './scene.js';
-import { makeMoon, makeSky, setupMoonlight, makeFireflies } from './utils.js';
-import { PROFILES } from './music.js';
-
-const clamp01 = (v) => Math.min(1, Math.max(0, v));
-const smooth = (x, a, b) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+import { smooth } from './mathx.js';
+import { makeMoon, makeSky, setupMoonlight, setupAtmosphere, NIGHT_SKY } from './environment.js';
+import { makeFireflies, makeTerrain } from './worldgen.js';
+import { circleCollide } from './collide.js';
 
 function groundH(x, z) {
   return Math.sin(x * 0.045 + 0.8) * Math.cos(z * 0.04 + 2.1) * 0.65
@@ -40,9 +39,7 @@ export class GraveyardScene extends BaseScene {
 
   initScene() {
     const scene = new THREE.Scene();
-    const fogColor = new THREE.Color(0x0a0d18);
-    scene.background = fogColor.clone();
-    scene.fog = new THREE.FogExp2(fogColor, 0.017);
+    setupAtmosphere(scene, NIGHT_SKY, 0.017);
 
     const moonDir = setupMoonlight(scene, {
       hemiIntensity: 0.5, dirIntensity: 1.6,
@@ -53,25 +50,13 @@ export class GraveyardScene extends BaseScene {
 
     // --- terrain ---
     const TERRAIN = 260;
-    const gGeo = new THREE.PlaneGeometry(TERRAIN, TERRAIN, 120, 120);
-    {
-      const p = gGeo.attributes.position;
-      const cols = new Float32Array(p.count * 3);
-      for (let i = 0; i < p.count; i++) {
-        const wx = p.getX(i), wz = -p.getY(i);
-        p.setZ(i, groundH(wx, wz));
+    makeTerrain(scene, groundH, {
+      width: TERRAIN, depth: TERRAIN, segmentsW: 120, segmentsD: 120,
+      vertexColors: (wx, wz) => {
         const v = 0.5 + 0.5 * Math.sin(wx * 0.07) * Math.cos(wz * 0.06) + 0.2 * Math.sin((wx + wz) * 0.11);
-        cols[i * 3] = 0.085 + 0.03 * v;
-        cols[i * 3 + 1] = 0.14 + 0.05 * v;
-        cols[i * 3 + 2] = 0.075 + 0.03 * v;
+        return [0.085 + 0.03 * v, 0.14 + 0.05 * v, 0.075 + 0.03 * v];
       }
-      gGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-      gGeo.rotateX(-Math.PI / 2);
-      gGeo.computeVertexNormals();
-    }
-    const ground = new THREE.Mesh(gGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
-    ground.receiveShadow = true;
-    scene.add(ground);
+    });
 
     // terrain-conforming dirt patch around the south gate / shovel spot
     function groundPatch(cx, cz, rx, rz, color) {
@@ -435,16 +420,7 @@ export class GraveyardScene extends BaseScene {
     function collide(p) {
       p.x = THREE.MathUtils.clamp(p.x, FENCE.xMin + 0.5, FENCE.xMax - 0.5);
       p.z = THREE.MathUtils.clamp(p.z, FENCE.zMin + 0.8, FENCE.zMax - 1.4);
-      for (const c of this._colliders || []) {
-        const dx = p.x - c.x, dz = p.z - c.z;
-        const d2 = dx * dx + dz * dz;
-        const rr = c.r + 0.35;
-        if (d2 < rr * rr && d2 > 1e-6) {
-          const dd = Math.sqrt(d2);
-          p.x = c.x + dx / dd * rr;
-          p.z = c.z + dz / dd * rr;
-        }
-      }
+      circleCollide(p, this._colliders);
     }
 
     // --- wisp fireflies over the burial ground ---
@@ -491,9 +467,5 @@ export class GraveyardScene extends BaseScene {
   // Key-press hook: main.js dispatches every non-repeat keydown to the current scene.
   onPress(code) {
     if (code === 'KeyE') this.wantDig = true;
-  }
-
-  getMusicProfile() {
-    return PROFILES.graveyard;
   }
 }

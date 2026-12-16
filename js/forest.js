@@ -1,8 +1,8 @@
 // Forest scene implementation
 import * as THREE from 'three';
 import { BaseScene } from './scene.js';
-import { makeMoon, makeSky, setupMoonlight, makePines, makeFireflies } from './utils.js';
-import { PROFILES } from './music.js';
+import { makeMoon, makeSky, setupMoonlight, setupAtmosphere, NIGHT_SKY } from './environment.js';
+import { makePines, makeMeadowFireflies, makeTerrain, makeRocks } from './worldgen.js';
 
 export class ForestScene extends BaseScene {
   constructor() {
@@ -11,9 +11,7 @@ export class ForestScene extends BaseScene {
 
   initScene() {
     const scene = new THREE.Scene();
-    const fogColor = new THREE.Color(0x07100e);
-    scene.background = fogColor.clone();
-    scene.fog = new THREE.FogExp2(fogColor, 0.016);
+    const fogColor = setupAtmosphere(scene, NIGHT_SKY, 0.016);
 
     const moonDir = setupMoonlight(scene);
     makeSky(scene);
@@ -32,20 +30,7 @@ export class ForestScene extends BaseScene {
       h += -2.6 * (1 - sm(dL, 9, 18));
       return h;
     }
-    const gGeo = new THREE.PlaneGeometry(380, 380, 140, 140);
-    {
-      const p = gGeo.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        const lx = p.getX(i);
-        const ly = p.getY(i);
-        p.setZ(i, groundH(lx, -ly));
-      }
-      gGeo.rotateX(-Math.PI / 2);
-      gGeo.computeVertexNormals();
-    }
-    const ground = new THREE.Mesh(gGeo, new THREE.MeshStandardMaterial({ color: 0x182a1e, roughness: 1 }));
-    ground.receiveShadow = true;
-    scene.add(ground);
+    makeTerrain(scene, groundH);
 
     // --- pines (instanced trunks + two cone layers) ---
     const treePos = [];
@@ -60,31 +45,10 @@ export class ForestScene extends BaseScene {
     }
     makePines(scene, treePos, groundH);
 
-    // --- rocks + bushes ---
-    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3();
-    const rockGeo = new THREE.DodecahedronGeometry(1, 0);
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x2a3038, roughness: 0.95 });
-    const rocks = new THREE.InstancedMesh(rockGeo, rockMat, 46);
-    for (let i = 0; i < 46; i++) {
-      let x, z;
-      if (i < 14) {
-        const a = Math.random() * Math.PI * 2;
-        const r = lakeR + Math.random() * 2.5 + 1.5;
-        x = lakeC.x + Math.cos(a) * r;
-        z = lakeC.y + Math.sin(a) * r;
-      } else {
-        const a = Math.random() * Math.PI * 2;
-        const r = Math.random() * 76 + 14;
-        x = Math.cos(a) * r;
-        z = Math.sin(a) * r;
-      }
-      Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI * 2);
-      M.compose(P.set(x, groundH(x, z) + 0.15, z), Q, S.set(Math.random() * 1.35 + 0.4, Math.random() * 0.8 + 0.3, Math.random() * 1.35 + 0.4));
-      rocks.setMatrixAt(i, M);
-    }
-    rocks.receiveShadow = true;
-    scene.add(rocks);
+    // --- rocks around the lake shore + scattered inland ---
+    makeRocks(scene, groundH, { ring: { cx: lakeC.x, cz: lakeC.y, r: lakeR } });
 
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3();
     const bushGeo = new THREE.IcosahedronGeometry(1, 1);
     bushGeo.scale(1, 0.6, 1);
     const bushes = new THREE.InstancedMesh(bushGeo, new THREE.MeshStandardMaterial({ color: 0x0f2417, roughness: 1 }), 50);
@@ -157,14 +121,7 @@ export class ForestScene extends BaseScene {
     scene.add(water);
 
     // --- fireflies (shader points) ---
-    const fMat = makeFireflies(scene, { count: 140, fill: (i, pos, phases, speeds) => {
-      pos[i * 3] = Math.random() * 52 - 26;
-      pos[i * 3 + 1] = Math.random() * 3.1 + 0.4;
-      pos[i * 3 + 2] = Math.random() * 116 - 58;
-      phases[i] = Math.random() * Math.PI * 2;
-      speeds[i] = Math.random() * 0.6 + 0.3;
-      return true;
-    } });
+    const fMat = makeMeadowFireflies(scene);
 
     // --- per-frame updates + collision ---
     const ticks = [t => { wMat.uniforms.uTime.value = t; fMat.uniforms.uTime.value = t; }];
@@ -201,9 +158,5 @@ export class ForestScene extends BaseScene {
     this.ticks = ticks;
     
     return this;
-  }
-
-  getMusicProfile() {
-    return PROFILES.forest;
   }
 }

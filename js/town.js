@@ -1,8 +1,10 @@
 // Town scene implementation
 import * as THREE from 'three';
 import { BaseScene } from './scene.js';
-import { makeMoon, makeSky, makeGlowTexture, setupMoonlight } from './utils.js';
-import { PROFILES } from './music.js';
+import { makeMoon, makeSky, setupMoonlight, setupAtmosphere, NIGHT_SKY } from './environment.js';
+import { makeGlowTexture } from './textures.js';
+import { makePines } from './worldgen.js';
+import { boxCollide } from './collide.js';
 
 
 
@@ -13,9 +15,7 @@ export class TownScene extends BaseScene {
 
   initScene() {
     const scene = new THREE.Scene();
-    const fogColor = new THREE.Color(0x0a0f16);
-    scene.background = fogColor.clone();
-    scene.fog = new THREE.FogExp2(fogColor, 0.0115);
+    const fogColor = setupAtmosphere(scene, NIGHT_SKY, 0.0115);
 
     const moonDir = setupMoonlight(scene, { hemiSky: 0x27324a, hemiGround: 0x0d0e12, hemiIntensity: 0.4, dirColor: 0xbcd0e8, dirIntensity: 1.1, moonDir: new THREE.Vector3(-0.2, 0.58, -0.79), shadowExtent: 70 });
     makeSky(scene);
@@ -245,40 +245,16 @@ export class TownScene extends BaseScene {
       scene.add(rail);
     }
     // park trees
-    const PN = 16;
-    const trunkGeo = new THREE.CylinderGeometry(0.25, 0.45, 6.5, 7);
-    trunkGeo.translate(0, 3.25, 0);
-    const cone1 = new THREE.ConeGeometry(2.6, 8, 8);
-    cone1.translate(0, 8.6, 0);
-    const cone2 = new THREE.ConeGeometry(1.7, 5.6, 8);
-    cone2.translate(0, 12.4, 0);
-    const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: 0x241a12, roughness: 1 }), PN);
-    const pines1 = new THREE.InstancedMesh(cone1, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), PN);
-    const pines2 = new THREE.InstancedMesh(cone2, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), PN);
-    const M4 = new THREE.Matrix4();
-    const Q4 = new THREE.Quaternion();
-    const S4 = new THREE.Vector3();
-    const P4 = new THREE.Vector3();
-    const C4 = new THREE.Color();
-    for (let i = 0; i < PN; i++) {
-      const x = Math.random() * 38 - 56;
-      const z = Math.random() * 68 - 172;
-      const s = Math.random() * 0.7 + 0.8;
-      Q4.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI * 2);
-      M4.compose(P4.set(x, 0.02, z), Q4, S4.set(s, s * (Math.random() * 0.3 + 0.9), s));
-      trunks.setMatrixAt(i, M4);
-      pines1.setMatrixAt(i, M4);
-      pines2.setMatrixAt(i, M4);
-      C4.setHSL(Math.random() * 0.1 + 0.3, Math.random() * 0.15 + 0.25, Math.random() * 0.05 + 0.05);
-      pines1.setColorAt(i, C4);
-      C4.offsetHSL(0, 0, Math.random() * 0.02 - 0.01);
-      pines2.setColorAt(i, C4);
+    const parkTrees = [];
+    for (let i = 0; i < 16; i++) {
+      parkTrees.push([Math.random() * 38 - 56, Math.random() * 68 - 172]);
     }
-    for (const m of [trunks, pines1, pines2]) {
-      m.castShadow = true;
-      m.receiveShadow = true;
-      scene.add(m);
-    }
+    makePines(scene, parkTrees, () => 0, {
+      yOff: 0.02, scale: [0.8, 1.5], heightScale: [0.9, 1.2],
+      trunk: { r0: 0.25, r1: 0.45, h: 6.5 },
+      cone1: { r: 2.6, h: 8, y: 8.6 },
+      cone2: { r: 1.7, h: 5.6, y: 12.4 }
+    });
     makeBench(-30, -150, 0);
     makeBench(-24, -124, Math.PI);
 
@@ -346,19 +322,7 @@ export class TownScene extends BaseScene {
     // --- updates + collision ---
     const ticks = [t => { wMat.uniforms.uTime.value = t; }];
     function collide(p) {
-      for (const b of buildings) {
-        if (p.x > b.minX && p.x < b.maxX && p.z > b.minZ && p.z < b.maxZ) {
-          const dl1 = p.x - b.minX;
-          const dr1 = b.maxX - p.x;
-          const d1 = p.z - b.minZ;
-          const d2 = b.maxZ - p.z;
-          const m = Math.min(dl1, dr1, d1, d2);
-          if (m === dl1) p.x = b.minX;
-          else if (m === dr1) p.x = b.maxX;
-          else if (m === d1) p.z = b.minZ;
-          else p.z = b.maxZ;
-        }
-      }
+      for (const b of buildings) boxCollide(p, b);
       const fd = Math.hypot(p.x, p.z);
       if (fd < 5.6 && fd > 1e-4) {
         p.x *= 5.6 / fd;
@@ -377,9 +341,5 @@ export class TownScene extends BaseScene {
     this.ticks = ticks;
     
     return this;
-  }
-
-  getMusicProfile() {
-    return PROFILES.town;
   }
 }

@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { BaseScene } from './scene.js';
 import { gameState } from './core.js';
-import { makeMoon, makeSky, setupMoonlight, makePines, makeFireflies } from './utils.js';
-import { PROFILES } from './music.js';
+import { makeMoon, makeSky, setupMoonlight, setupAtmosphere, NIGHT_SKY } from './environment.js';
+import { makePines, makeMeadowFireflies, makeTerrain, makeRocks } from './worldgen.js';
+import { boxCollide } from './collide.js';
 
 
 function makeFarmhouse(scene, position, groundH) {
@@ -110,9 +111,7 @@ export class HillsScene extends BaseScene {
 
   initScene() {
     const scene = new THREE.Scene();
-    const fogColor = new THREE.Color(0x07100e);
-    scene.background = fogColor.clone();
-    scene.fog = new THREE.FogExp2(fogColor, 0.016);
+    setupAtmosphere(scene, NIGHT_SKY, 0.016);
 
     const moonDir = setupMoonlight(scene);
     makeSky(scene);
@@ -126,12 +125,10 @@ export class HillsScene extends BaseScene {
       // Steep hill with sharp gradient
       let h = 0;
       if (distFromHill < 100) {
-        // Very steep hill - sharper gradient
-        const steepness = 0.3;  // Increased steepness
+        const steepness = 0.3;
         const height = Math.max(0, 30 - distFromHill * steepness);
         h += height;
         
-        // Add more pronounced elevation for steeper hill
         h += Math.sin(wx * 0.08) * Math.cos(wz * 0.08) * 5;
         h += Math.sin(distFromHill * 0.05) * 3;
       }
@@ -141,22 +138,7 @@ export class HillsScene extends BaseScene {
       
       return h;
     }
-    
-    // Create larger terrain for better visibility
-    const gGeo = new THREE.PlaneGeometry(800, 800, 200, 200);  // Increased resolution and size
-    {
-      const p = gGeo.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        const lx = p.getX(i);
-        const ly = p.getY(i);
-        p.setZ(i, groundH(lx, -ly));
-      }
-      gGeo.rotateX(-Math.PI / 2);
-      gGeo.computeVertexNormals();
-    }
-    const ground = new THREE.Mesh(gGeo, new THREE.MeshStandardMaterial({ color: 0x182a1e, roughness: 1 }));
-    ground.receiveShadow = true;
-    scene.add(ground);
+    makeTerrain(scene, groundH, { width: 800, depth: 800, segmentsW: 200, segmentsD: 200 });
 
     // --- trees at top of hill only ---
     const treePos = [];
@@ -252,39 +234,10 @@ export class HillsScene extends BaseScene {
     scene.add(otherHills);
 
     // --- rocks ---
-    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3();
-    const rockGeo = new THREE.DodecahedronGeometry(1, 0);
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x2a3038, roughness: 0.95 });
-    const rocks = new THREE.InstancedMesh(rockGeo, rockMat, 46);
-    for (let i = 0; i < 46; i++) {
-      let x, z;
-      if (i < 14) {
-        const a = Math.random() * Math.PI * 2;
-        const r = 13 + Math.random() * 2.5 + 1.5;
-        x = 0 + Math.cos(a) * r;
-        z = 0 + Math.sin(a) * r;
-      } else {
-        const a = Math.random() * Math.PI * 2;
-        const r = Math.random() * 76 + 14;
-        x = Math.cos(a) * r;
-        z = Math.sin(a) * r;
-      }
-      Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI * 2);
-      M.compose(P.set(x, groundH(x, z) + 0.15, z), Q, S.set(Math.random() * 1.35 + 0.4, Math.random() * 0.8 + 0.3, Math.random() * 1.35 + 0.4));
-      rocks.setMatrixAt(i, M);
-    }
-    rocks.receiveShadow = true;
-    scene.add(rocks);
+    makeRocks(scene, groundH, { ring: { cx: 0, cz: 0, r: 13 } });
 
     // --- fireflies (shader points) ---
-    const fMat = makeFireflies(scene, { count: 140, fill: (i, pos, phases, speeds) => {
-      pos[i * 3] = Math.random() * 52 - 26;
-      pos[i * 3 + 1] = Math.random() * 3.1 + 0.4;
-      pos[i * 3 + 2] = Math.random() * 116 - 58;
-      phases[i] = Math.random() * Math.PI * 2;
-      speeds[i] = Math.random() * 0.6 + 0.3;
-      return true;
-    } });
+    const fMat = makeMeadowFireflies(scene);
 
     // --- farmhouse ---
     const farmhousePos = new THREE.Vector3(0, groundH(0, 0), 0);
@@ -316,18 +269,7 @@ export class HillsScene extends BaseScene {
 
       // Farmhouse collision
       const h = 2.5; // half size
-      if (p.x > -h && p.x < h && p.z > -h && p.z < h) {
-        const dLeft = p.x - (-h);
-        const dRight = h - p.x;
-        const dFront = p.z - (-h);
-        const dBack = h - p.z;
-
-        const minD = Math.min(dLeft, dRight, dFront, dBack);
-        if (minD === dLeft) p.x = -h;
-        else if (minD === dRight) p.x = h;
-        else if (minD === dFront) p.z = -h;
-        else p.z = h;
-      }
+      boxCollide(p, { minX: -h, maxX: h, minZ: -h, maxZ: h });
     }
 
     this.scene = scene;
@@ -338,9 +280,5 @@ export class HillsScene extends BaseScene {
     this.ticks = ticks;
     
     return this;
-  }
-
-  getMusicProfile() {
-    return PROFILES.hills;
   }
 }

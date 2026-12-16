@@ -18,8 +18,14 @@
 │   ├── town.js         # Town scene implementation
 │   ├── hills.js        # Hills scene implementation
 │   ├── hillpath.js     # THE RIDGEWAY scene implementation
+│   ├── graveyard.js    # THE HOLLOW GRAVEYARD scene implementation (digging with E)
+│   ├── buildings.js    # Shared prop builders (stone hut, bread oven)
 │   ├── music.js        # Strudel-powered music engine + per-scene profiles
-│   ├── utils.js        # Shared helpers (canvas textures, moonlight rig, pines, fireflies)
+│   ├── mathx.js        # Tiny math helpers (clamp01, smooth)
+│   ├── textures.js     # Canvas texture factory + glow sprites
+│   ├── environment.js  # Night sky rig: NIGHT_SKY colour, fog, starfield, moon, moonlight
+│   ├── worldgen.js     # Static scenery builders (terrain, rocks, pines, fireflies)
+│   ├── collide.js      # Runtime collision push-outs (circle + AABB)
 │   └── main.js         # Main game coordination module
 ├── tests/              # Automated tests (see tests/README.md)
 │   ├── run.mjs         # npm test — syntax check + deterministic hillpath layout checks
