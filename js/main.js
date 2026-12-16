@@ -122,6 +122,9 @@ export class SceneManager {
 
     // Scenes are long-lived singletons registered once in init() — they are never
     // disposed on switch, since the same objects are reused by the auto-switcher.
+    // Clear any lingering interaction message from the previous scene.
+    const prev = this.currentScene;
+    if (prev && prev !== scene) prev.stopInteraction?.();
 
     this.currentScene = scene;
     gameState.scene = scene.scene;
@@ -131,6 +134,9 @@ export class SceneManager {
     gameState.overlay.style.visibility = 'hidden';
     gameState.overlay.style.pointerEvents = 'none';
     this.hideMenuUI();
+
+    // Optional per-visit hook (e.g. scene narration); no-op by default
+    scene.onEnter?.();
 
     const hint = document.getElementById('hint');
     if (hint) {

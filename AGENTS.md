@@ -42,6 +42,9 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 
 ### Scene Management
 - **BaseScene Class**: Provides common interface for all scenes
+- **Interaction HUD**: `BaseScene.showInteractionText(msg, duration?)` shows a bottom-centre message available to every scene. `msg` is a string (use `\n` for line breaks) or an array of lines; each call replaces any pending message and restarts the auto-hide timer (default 3 s). Rendered by `#interaction-text` in `index.html` (multi-line, centered, pre-wrap).
+- **Text sequences**: `BaseScene.playInteractionSequence([msg1, msg2, ...], { total })` plays messages back-to-back, each getting an equal share of `total` ms (default 20 s); use with the `onEnter()` hook for narration on scene entry. `stopInteraction()` hides the message and cancels any running sequence — called automatically by `SceneManager.enterScene()` when switching away from a scene.
+- **Per-visit hook**: override `onEnter()` in a scene to run logic each time it becomes active (`SceneManager.enterScene()` calls `scene.onEnter?.()`). Scenes are long-lived singletons, so `initScene()` runs only once at boot; use `onEnter()` for anything that should repeat per visit.
 - **Scene Factory Pattern**: Scene creation follows a consistent pattern
 - **Dynamic Loading**: Scenes can be added/removed dynamically
 

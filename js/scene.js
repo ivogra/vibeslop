@@ -24,4 +24,43 @@ export class BaseScene {
   getMusicProfile() {
     return null;
   }
+
+  // Bottom-of-screen HUD message for every scene. `msg` is a string (use "\n"
+  // for line breaks) or an array of lines. Each call replaces the previous
+  // message and restarts the auto-hide timer.
+  showInteractionText(msg, duration = 3000) {
+    const el = document.getElementById('interaction-text');
+    if (!el) return;
+    clearTimeout(this._interactionTimer);
+    el.textContent = Array.isArray(msg) ? msg.join('\n') : String(msg);
+    el.classList.add('show');
+    this._interactionTimer = setTimeout(() => el.classList.remove('show'), duration);
+  }
+
+  // Plays `messages` one after another, giving each an equal share of `total`
+  // milliseconds (default: 20 s). Cancels any pending sequence first.
+  playInteractionSequence(messages, { total = 20000 } = {}) {
+    this.stopInteraction();
+    if (!messages || !messages.length) return;
+    const per = Math.floor(total / messages.length);
+    let elapsed = 0;
+    for (const msg of messages) {
+      this._seqTimers.push(setTimeout(() => this.showInteractionText(msg, per), elapsed));
+      elapsed += per;
+    }
+  }
+
+  // Hides the current message and cancels any running sequence.
+  stopInteraction() {
+    const el = document.getElementById('interaction-text');
+    if (el) el.classList.remove('show');
+    clearTimeout(this._interactionTimer);
+    for (const t of this._seqTimers || []) clearTimeout(t);
+    this._seqTimers = [];
+  }
+
+  // Optional per-visit hook: called by SceneManager.enterScene each time this
+  // scene becomes active (useful for narration). Scenes are long-lived
+  // singletons, so initScene() runs only once.
+  onEnter() {}
 }

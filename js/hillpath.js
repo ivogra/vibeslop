@@ -908,6 +908,17 @@ export class HillPathScene extends BaseScene {
     return this;
   }
 
+  // Sample narration shown when entering THE RIDGEWAY: 4 messages split across
+  // a 20 s window (5 s each). Edit or extend freely.
+  onEnter() {
+    this.playInteractionSequence([
+      'The meadow hums under the full moon.',
+      'A winding path climbs through the tall grass.',
+      'Stone steps rise toward the hut on the ridge.',
+      'Beyond them, a warm oven glows in the clearing.'
+    ], { total: 20000 });
+  }
+
   getMusicProfile() {
     return PROFILES.hillpath;
   }

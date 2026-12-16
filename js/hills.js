@@ -106,7 +106,6 @@ export class HillsScene extends BaseScene {
     super('hills', 'THE STEEP HILL', 'a grassy slope · a forest at the top · lights in the distance');
     this.doorPos = new THREE.Vector3();
     this.lastEState = false;
-    this.interactionText = null;
   }
 
   initScene() {
@@ -291,7 +290,6 @@ export class HillsScene extends BaseScene {
     const farmhousePos = new THREE.Vector3(0, groundH(0, 0), 0);
     const { group, doorPos } = makeFarmhouse(scene, farmhousePos, groundH);
     this.doorPos = doorPos;
-    this.interactionText = document.getElementById('interaction-text');
 
     // --- per-frame updates + collision ---
     const ticks = [
@@ -334,16 +332,6 @@ export class HillsScene extends BaseScene {
     this.ticks = ticks;
     
     return this;
-  }
-
-  showInteractionText(msg) {
-    if (this.interactionText) {
-      this.interactionText.textContent = msg;
-      this.interactionText.classList.add('show');
-      setTimeout(() => {
-        this.interactionText.classList.remove('show');
-      }, 3000);
-    }
   }
 
   getMusicProfile() {
