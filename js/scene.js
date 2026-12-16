@@ -63,4 +63,19 @@ export class BaseScene {
   // scene becomes active (useful for narration). Scenes are long-lived
   // singletons, so initScene() runs only once.
   onEnter() {}
+
+  // Shows/hides the "E" chip below the crosshair in #interact-hint. Pass a
+  // string to show it as the keycap's action text, or null to hide. Cheap to
+  // call every frame — repeated identical state changes no-op.
+  setInteractHint(text) {
+    const el = document.getElementById('interact-hint');
+    if (!el) return;
+    if (text) {
+      const txt = document.getElementById('interact-hint-text');
+      if (txt && txt.textContent !== text) txt.textContent = text;
+      if (!el.classList.contains('show')) el.classList.add('show');
+    } else if (el.classList.contains('show')) {
+      el.classList.remove('show');
+    }
+  }
 }

@@ -5,8 +5,13 @@ import { ForestScene } from './forest.js';
 import { TownScene } from './town.js';
 import { HillsScene } from './hills.js';
 import { HillPathScene } from './hillpath.js';
+import { GraveyardScene } from './graveyard.js';
 import { makeMoon, makeSky, makeGlowTexture } from './utils.js';
 import { musicEngine } from './music.js';
+
+function hideInteractHint() {
+  document.getElementById('interact-hint')?.classList.remove('show');
+}
 
 // Scene manager
 export class SceneManager {
@@ -37,11 +42,13 @@ export class SceneManager {
     const townScene = new TownScene().initScene();
     const hillsScene = new HillsScene().initScene();
     const hillpathScene = new HillPathScene().initScene();
-    
+    const graveyardScene = new GraveyardScene().initScene();
+
     this.scenes.set('forest', forestScene);
     this.scenes.set('town', townScene);
     this.scenes.set('hills', hillsScene);
     this.scenes.set('hillpath', hillpathScene);
+    this.scenes.set('graveyard', graveyardScene);
     
     // Set up menu scene - we'll use a simpler approach
     this.menuScene = this.buildMenu();
@@ -69,6 +76,7 @@ export class SceneManager {
     if (scenes) scenes.style.display = 'flex';
     if (controls) controls.style.display = 'block';
     if (hint) hint.style.display = 'none';
+    hideInteractHint();
   }
 
   hideMenuUI() {
@@ -93,6 +101,7 @@ export class SceneManager {
     document.getElementById('btn-city').addEventListener('click', () => this.enterScene('town'));
     document.getElementById('btn-hills').addEventListener('click', () => this.enterScene('hills'));
     document.getElementById('btn-hillpath').addEventListener('click', () => this.enterScene('hillpath'));
+    document.getElementById('btn-graveyard').addEventListener('click', () => this.enterScene('graveyard'));
     
     // Keyboard controls
     addEventListener('keydown', (e) => {
@@ -112,6 +121,18 @@ export class SceneManager {
         if (this.currentScene && this.currentScene.key !== 'hillpath') {
           this.enterScene('hillpath');
         }
+      } else if (e.code === 'Digit5' || e.code === 'Numpad5') {
+        if (this.currentScene && this.currentScene.key !== 'graveyard') {
+          this.enterScene('graveyard');
+        }
+      }
+    });
+
+    // Scene-specific key interactions: every non-repeat keypress is forwarded to the
+    // active scene's optional onPress(code) hook while in play.
+    addEventListener('keydown', (e) => {
+      if (!e.repeat && this.isStarted && !gameState.inMenu && this.currentScene) {
+        this.currentScene.onPress?.(e.code);
       }
     });
   }
@@ -125,6 +146,9 @@ export class SceneManager {
     // Clear any lingering interaction message from the previous scene.
     const prev = this.currentScene;
     if (prev && prev !== scene) prev.stopInteraction?.();
+
+    // A fresh visit starts without a hint chip; the new scene may re-arm it in onEnter().
+    hideInteractHint();
 
     this.currentScene = scene;
     gameState.scene = scene.scene;

@@ -301,6 +301,12 @@ export class HillsScene extends BaseScene {
           this.showInteractionText("The farmhouse looks quiet. The door is locked.");
         }
         this.lastEState = isEPressed;
+        // E chip only while standing at the locked farmhouse door
+        const nearDoor = dist < 4;
+        if (nearDoor !== this.doorNear) {
+          this.doorNear = nearDoor;
+          this.setInteractHint(nearDoor ? 'check the door' : null);
+        }
       }
     ];
     function collide(p) {

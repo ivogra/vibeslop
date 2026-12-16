@@ -9,6 +9,7 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 ## Project Structure
 ```
 /index.html          # Main entry point with import map
+/styles.css         # All UI styling (menu, HUD, overlays)
 /js/
 ├── core.js         # Core game systems and state management
 ├── scene.js        # Base scene class for extensibility
@@ -16,6 +17,7 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 ├── town.js         # Town scene implementation
 ├── hills.js        # Hills scene implementation
 ├── hillpath.js     # Hillside path clearing scene implementation
+├── graveyard.js    # Graveyard scene implementation (interactive digging with E)
 ├── music.js        # Strudel-powered music engine + per-scene pattern profiles
 ├── utils.js        # Shared helpers: canvas textures, makeSky/makeMoon, setupMoonlight, makePines, makeFireflies
 └── main.js         # Main game coordination module
@@ -43,13 +45,16 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 ### Scene Management
 - **BaseScene Class**: Provides common interface for all scenes
 - **Interaction HUD**: `BaseScene.showInteractionText(msg, duration?)` shows a bottom-centre message available to every scene. `msg` is a string (use `\n` for line breaks) or an array of lines; each call replaces any pending message and restarts the auto-hide timer (default 3 s). Rendered by `#interaction-text` in `index.html` (multi-line, centered, pre-wrap).
+- **E hint chip**: `BaseScene.setInteractHint(text | null)` toggles a small "E + action" chip (`#interact-hint`, styled as a keycap plus label) below the crosshair. Pass `null` to hide. It is deliberately cheap to call every frame (identical state no-ops), so it can be driven from per-frame ticks for proximity-gated interactions. `SceneManager.enterScene()` clears any stale chip before calling the new scene's `onEnter()`, and the menu also hides it, so scenes re-arm the chip themselves on entry or in their own logic (currently: THE HOLLOW GRAVEYARD sets "dig a grave" in `onEnter()`; THE STEEP HILL shows "check the door" only within 4 m of the farmhouse door).
+- **UI style**: deliberately minimal — low-glow typography, thin borders, no glassmorphism or emoji icons. Keep HUD text free of glow shadows and keep buttons/chips subtle.
 - **Text sequences**: `BaseScene.playInteractionSequence([msg1, msg2, ...], { total })` plays messages back-to-back, each getting an equal share of `total` ms (default 20 s); use with the `onEnter()` hook for narration on scene entry. `stopInteraction()` hides the message and cancels any running sequence — called automatically by `SceneManager.enterScene()` when switching away from a scene.
 - **Per-visit hook**: override `onEnter()` in a scene to run logic each time it becomes active (`SceneManager.enterScene()` calls `scene.onEnter?.()`). Scenes are long-lived singletons, so `initScene()` runs only once at boot; use `onEnter()` for anything that should repeat per visit.
+- **Key-press hook**: override `onPress(code)` in a scene to react to individual key presses while in play (`SceneManager.setupEventListeners()` forwards every non-repeat `keydown` code to the active scene). Use this for one-shot interactions (e.g. the shovel-digging `E` in THE HOLLOW GRAVEYARD); scenes that poll held keys directly can still read `gameState.keys` in their ticks as before.
 - **Scene Factory Pattern**: Scene creation follows a consistent pattern
 - **Dynamic Loading**: Scenes can be added/removed dynamically
 
 ### Scene Lifecycle
-- All four scenes are constructed once in `SceneManager.init()` and stored in the persistent `scenes` Map. They are reused by the 30 s auto-switcher and by menu re-selection, so `enterScene()` never disposes the outgoing scene — `BaseScene` has no `dispose()`/`render()` hooks. Do not add disposal logic to scene switching or dispose a scene that will be shown again.
+- All five scenes are constructed once in `SceneManager.init()` and stored in the persistent `scenes` Map. They are reused by the 30 s auto-switcher and by menu re-selection, so `enterScene()` never disposes the outgoing scene — `BaseScene` has no `dispose()`/`render()` hooks. Do not add disposal logic to scene switching or dispose a scene that will be shown again.
 - Shared scene scaffolding lives in `js/utils.js`: `setupMoonlight(scene, opts)` (hemisphere + shadow-casting directional rig, returns the moon direction), `makePines(scene, positions, groundH)`, and `makeFireflies(scene, { count, fill, ... })` — scenes pass a `fill(i, pos, phases, speeds)` callback that returns `false` to reject a sample; the geometry is sized to only placed points.
 
 ### THE RIDGEWAY (`hillpath`) Scene Layout
@@ -60,6 +65,13 @@ A winding path climbs from the meadow to stone stairs that rise beside a hill hu
 - **Stone Oven**: an outdoor bread oven built entirely of stone sits at the far end of the gravel clearing, on the side facing the moon (opposite the stairs). Centre is `G + d*(rEdge - OV_OFF)` along the stair axis (`OV_OFF` a lockable constant in `hillpath.js`), arched mouth opening back toward the plaza, tapering stone chimney on its nr flank, glowing ember bed inside — and it is added to the scene's solid colliders so players can't walk through it.
 - **Lockable constants** in `initScene()`: tread 0.45 m × 16 steps, clearing ellipse 9 × 6.5 m, hut footprint 8 × 5 m — keep-outs (`keepOut`) protect path/stair corridor, clearing interior and building pad from trees and shrubs.
 - **Gravel disc and dirt border** are terrain-conforming fans sampled from `groundH` (never float over the ramp at the clearing rim); gravel texture uses planar UVs so it tiles across the whole footprint.
+
+### THE HOLLOW GRAVEYARD (`graveyard`) Scene
+A fenced burial ground under a full moon: weathered headstones, flat mounds and dead trees stand in rows behind an iron fence with a south gate; the player spawns at the gate facing a shovel stuck in trodden earth.
+- **Digging**: `E` (via the `onPress(code)` hook) swings the shovel into the next free grave slot — a 7 × 8 grid (`X_COLS`, rows from `z = -4` south to `z = -32`) scanned nearest-to-first. Each dig bursts thrown-up dirt clods (`burstClods`), grows a fresh mound and drives a wooden stake, then shows narration (`showInteractionText`). Cooldown ≈ 0.7 s between graves; once all slots are used the scene reports it's full.
+- **Per-visit reset**: `onEnter()` removes freshly dug graves (they don't linger across visits) and frees their slots/colliders; the weathered headstones and mounds placed at boot are permanent. Old vs. fresh slots are distinguished by `type` being `null` for diggable ones.
+- **Props**: fence pickets/rails split around the gate gap, flickering lantern post near the gate, four dead trees inside (plus two unreachable outside silhouettes), wisp fireflies over the grounds. The terrain is a gentle undulating height field with a terrain-conforming dirt patch at the gate; collision clamps to the fence plus circle push-outs for headstones/trees/shovel/lantern.
+- **Music**: `PROFILES.graveyard` in `music.js` — cold Dm drone, heartbeat bass pulse, and two "piano" layers synthesised with `s("user")` + inharmonic `.partials()` (hammer-struck string approximation): sparse minor-second clusters (D-Eb, G-Bb) low down, tritone stacks high up, all stretched with `/2` and drowned in delay like notes falling into open graves. Plus crackle and wind. No samples.
 
 ### Three.js Integration
 - All modules properly import Three.js
