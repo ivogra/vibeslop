@@ -581,9 +581,14 @@ export class TownScene extends BaseScene {
       scene.add(g);
       return g;
     }
+    // The four plaza benches double as seats: E near one sits the player down
+    // facing the fountain (see utils/sitting.js). The seat plank top is at
+    // y = 0.505; seated players face the plaza centre (yaw = atan2(x, z)).
+    const BENCH_SEAT_Y = 0.505;
     for (const a of [Math.PI / 4, 3 * Math.PI / 4, 5 * Math.PI / 4, 7 * Math.PI / 4]) {
       const bx = Math.cos(a) * 5.9, bz = Math.sin(a) * 5.9;
       makeBench(bx, bz, Math.atan2(-bx, -bz));
+      this.registerSeat({ x: bx, z: bz, seatY: BENCH_SEAT_Y, yaw: Math.atan2(bx, bz) });
     }
 
     // --- park (south-west corner) ---

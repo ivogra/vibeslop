@@ -5,6 +5,7 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 
 ## AI Agent Instructions
 - **Always** update this `AGENTS.md` file whenever a significant change is made to the project architecture, features, or development workflow.
+- **Always** write an assertion or a test for the thing you are doing, if applicable — every change that can be checked should be accompanied by a corresponding check (e.g. add a case to `tests/hillpath-layout.test.mjs` or `npm test`, or a smoke assertion under `tests/smoke/`), so regressions are caught by the automated tests rather than by hand.
 
 ## Project Structure
 ```
@@ -29,7 +30,8 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 │   └── music.js     # Strudel-powered music engine + per-scene pattern profiles
 └── utils/
     ├── mathx.js     # Tiny math helpers (clamp01, smooth)
-    └── collide.js   # Runtime collision push-outs (circle + AABB)
+    ├── collide.js   # Runtime collision push-outs (circle + AABB)
+    └── sitting.js   # Reusable sit/stand controller (E-key seating; scenes register seats)
 /tests/
 ├── run.mjs                   # test runner → npm test
 ├── hillpath-layout.test.mjs  # deterministic THE RIDGEWAY geometry/walkability assertions
@@ -55,11 +57,12 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 ### Scene Management
 - **BaseScene Class**: Provides common interface for all scenes
 - **Interaction HUD**: `BaseScene.showInteractionText(msg, duration?)` shows a bottom-centre message available to every scene. `msg` is a string (use `\n` for line breaks) or an array of lines; each call replaces any pending message and restarts the auto-hide timer (default 3 s). Rendered by `#interaction-text` in `index.html` (multi-line, centered, pre-wrap).
-- **E hint chip**: `BaseScene.setInteractHint(text | null)` toggles a small "E + action" chip (`#interact-hint`, styled as a keycap plus label) below the crosshair. Pass `null` to hide. It is deliberately cheap to call every frame (identical state no-ops), so it can be driven from per-frame ticks for proximity-gated interactions. `SceneManager.enterScene()` clears any stale chip before calling the new scene's `onEnter()`, and the menu also hides it, so scenes re-arm the chip themselves on entry or in their own logic (currently: THE HOLLOW GRAVEYARD sets "dig a grave" in `onEnter()`; THE STEEP HILL shows "check the door" only within 4 m of the farmhouse door).
+- **E hint chip**: `BaseScene.setInteractHint(text | null)` toggles a small "E + action" chip (`#interact-hint`, styled as a keycap plus label) below the crosshair. Pass `null` to hide. It is deliberately cheap to call every frame (identical state no-ops), so it can be driven from per-frame ticks for proximity-gated interactions. `SceneManager.enterScene()` clears any stale chip before calling the new scene's `onEnter()`, and the menu also hides it, so scenes re-arm the chip themselves on entry or in their own logic (currently: THE HOLLOW GRAVEYARD sets "dig a grave" in `onEnter()`; THE STEEP HILL shows "check the door" only within 4 m of the farmhouse door). The current chip text is tracked in `_hintText` so the sitting mechanic can save and restore whatever hint a scene had set before taking over the chip.
+- **Sitting mechanic**: any scene can offer seating by registering seats with `BaseScene.registerSeat({ x, z, seatY?, eye?, yaw?, radius? })` — the reusable `Sitting` controller in `js/utils/sitting.js` handles the rest, so scenes need no per-frame code. `main.js` routes every `E` keypress through the current scene's `sitting` **before** forwarding it to `onPress()` (sitting claims `E` first: sit down near a seat, stand up when seated; a scene only sees `E` when no seat was involved), calls `sitting.update(dt, moving)` every frame after physics (glides the camera down onto the seat over ~0.45 s, locks the player there, and glides back up over ~0.35 s when standing — `E`, movement or jump all trigger the stand-up), and resets sit state in `enterScene()` so a mid-seat scene switch (30 s auto-switcher or ESC) can't strand the player. Seat fields: `seatY` = seat surface height (default 0.5), `eye` = camera height above the seat (default 0.65, ≈1.15 m seated eye height), `yaw` = facing when seated, player-yaw convention (optional; keeps the current facing when absent), `radius` = interaction range (default 1.6). The "E + action" chip reads "sit" within range and "stand up" while seated. Currently registered: the four plaza benches in THE QUIET TOWN.
 - **UI style**: deliberately minimal — low-glow typography, thin borders, no glassmorphism or emoji icons. Keep HUD text free of glow shadows and keep buttons/chips subtle.
 - **Text sequences**: `BaseScene.playInteractionSequence([msg1, msg2, ...], { total })` plays messages back-to-back, each getting an equal share of `total` ms (default 20 s); use with the `onEnter()` hook for narration on scene entry. `stopInteraction()` hides the message and cancels any running sequence — called automatically by `SceneManager.enterScene()` when switching away from a scene.
 - **Per-visit hook**: override `onEnter()` in a scene to run logic each time it becomes active (`SceneManager.enterScene()` calls `scene.onEnter?.()`). Scenes are long-lived singletons, so `initScene()` runs only once at boot; use `onEnter()` for anything that should repeat per visit.
-- **Key-press hook**: override `onPress(code)` in a scene to react to individual key presses while in play (`SceneManager.setupEventListeners()` forwards every non-repeat `keydown` code to the active scene). Use this for one-shot interactions (e.g. the shovel-digging `E` in THE HOLLOW GRAVEYARD); scenes that poll held keys directly can still read `gameState.keys` in their ticks as before.
+- **Key-press hook**: override `onPress(code)` in a scene to react to individual key presses while in play (`SceneManager.setupEventListeners()` forwards every non-repeat `keydown` code to the active scene). Use this for one-shot interactions (e.g. the shovel-digging `E` in THE HOLLOW GRAVEYARD); scenes that poll held keys directly can still read `gameState.keys` in their ticks as before. Note: the sitting mechanic claims `KeyE` before it reaches `onPress()` — a scene only sees `E` when no seat was involved (see *Sitting mechanic* above).
 - **Scene Factory Pattern**: Scene creation follows a consistent pattern
 - **Dynamic Loading**: Scenes can be added/removed dynamically
 
@@ -88,6 +91,7 @@ A moonlit neon grid — the town's contrast piece against the natural landscapes
 - **Deterministic layout**: `mulberry32`-seeded RNG (`initScene()` top) so the town looks identical on every visit. Buildings come from row walkers (`rowNS`, `rowEW`, `rowEdge`) that drop boxes every few metres and run them through `rectFree()` (overlap rejection with a 2.2 m alley margin + world bounds) and `inPark()` (the park block stays clear). Roads/sidewalks are segmented (`segmentsExcluding()`) so no two coplanar surfaces overlap at intersections (z-fighting).
 - **Neon system**: every placed building gets dressed by `decorate()` — storefront planes, neon strips over the door, vertical blade signs (`bladeTexture()`: canvas text stacked in a glowing tube border, `ry + π/2` so the face looks along the street), roofline and corner tubes. `NEON` is the shared 8-colour palette; `SIGN_WORDS` the sign vocabulary. Two plaza billboards (`addBillboard()`, canvas `billboardTexture()`) face the fountain from opposite corners. The square is framed by a cyan rim ring (torus) and cyan/magenta curb-light lines on the main avenue and cross street.
 - **Flicker**: `flickers[]` registry — entries (sign materials, glow sprites, their point lights) dim/brown-out on layered sine cycles in the scene tick; capped at 26 entries.
+- **Plaza benches**: the four benches around the fountain are registered seats (`registerSeat`) — `E` near one sits the player down facing the fountain; `E` again or any movement stands them up (see the sitting mechanic under Scene Management). The two park benches are deliberately not seats yet.
 - **Light budget**: warm sodium streetlights with real `PointLight`s only on the main avenue; side avenues reuse the same lamp look with emissive heads + glow sprites (no lights). Lamp loops skip the plaza and any cross-street intersection (`EW_ROADS.some(...)` guard) so a pole never stands in a carriageway — the avenue sidewalk is interrupted at intersections, so a lamp placed at `z = 0` would land mid-road. Facade window textures double as `emissiveMap`s so lit rooms glow without extra lights. Sign point lights are capped (`signLights`).
 - **Collision**: building + fence AABBs in one list (`boxCollide`), billboard legs as circle colliders (`circleCollide`), fountain push-out, plus world-bounds clamps.
 - **Music**: `PROFILES.town` in `js/audio/music.js`, unchanged.
@@ -202,9 +206,11 @@ npm run smoke:town  # optional, heavy: THE QUIET TOWN walkthrough + in-page lamp
   JSON land in gitignored `tests/out/`. It fails on any page/console error, blank frames, a camera
   that never moved during the walk, or a frozen render loop at the end. Holding W blindly can stall
   against a tree — normal gameplay; the test asserts movement happened and the scene stays alive.
-- `npm run smoke:town` is the same harness for THE QUIET TOWN, plus a placement assertion: it builds
+- `npm run smoke:town` is the same harness for THE QUIET TOWN, plus placement assertions: it builds
   a fresh `TownScene` in-page and checks every streetlight pole stands on a sidewalk strip, never in
-  a carriageway (the intersection-lamp regression).
+  a carriageway (the intersection-lamp regression), and drives the sitting controller against the
+  real `gameState` — the four plaza benches are registered seats and a sit/stand round-trip drops
+  the camera to seat height (`seatY + eye`) and back.
 - Details: `tests/README.md`.
 
 ## Extending the Project

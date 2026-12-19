@@ -1,6 +1,7 @@
 // Base scene class
 import * as THREE from 'three';
 import { PROFILES } from '../audio/music.js';
+import { Sitting } from '../utils/sitting.js';
 
 export class BaseScene {
   constructor(key, name, sub) {
@@ -13,6 +14,10 @@ export class BaseScene {
     this.yaw = 0;
     this.groundY = () => 0;
     this.collide = () => {};
+    // Reusable sit/stand mechanic (see utils/sitting.js): scenes register
+    // seats with registerSeat(); main.js drives the rest.
+    this.sitting = new Sitting(this);
+    this._hintText = null;
   }
 
   // Method to be implemented by subclasses. Scenes are long-lived singletons:
@@ -66,9 +71,18 @@ export class BaseScene {
   // singletons, so initScene() runs only once.
   onEnter() {}
 
+  // Registers a seat the player can sit on with E (see Sitting.addSeat() in
+  // utils/sitting.js for the seat fields: { x, z, seatY?, eye?, yaw?, radius? }).
+  // Any scene can offer seating this way — no per-frame code required.
+  registerSeat(seat) {
+    return this.sitting.addSeat(seat);
+  }
+
   // Shows/hides the "E" chip below the crosshair in #interact-hint. Pass a
   // string to show it as the keycap's action text, or null to hide. Cheap to
-  // call every frame — repeated identical state changes no-op.
+  // call every frame — repeated identical state changes no-op. The current
+  // text is tracked in _hintText so the sitting mechanic can save and restore
+  // whatever hint a scene had set before taking over the chip.
   setInteractHint(text) {
     const el = document.getElementById('interact-hint');
     if (!el) return;
@@ -76,8 +90,10 @@ export class BaseScene {
       const txt = document.getElementById('interact-hint-text');
       if (txt && txt.textContent !== text) txt.textContent = text;
       if (!el.classList.contains('show')) el.classList.add('show');
-    } else if (el.classList.contains('show')) {
-      el.classList.remove('show');
+      this._hintText = text;
+    } else {
+      if (el.classList.contains('show')) el.classList.remove('show');
+      this._hintText = null;
     }
   }
 }

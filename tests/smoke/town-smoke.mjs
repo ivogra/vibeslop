@@ -6,10 +6,11 @@
 //   1. walkthrough checks — every frame renders (not blank/black), the camera moves, the render
 //      loop stays alive, no page/console errors. Holding keys blindly can stall against buildings
 //      (normal gameplay), so the pass criteria are "moved at least once" + "still animating".
-//   2. placement assertion — builds a fresh TownScene in-page (importing js/scenes/town.js for real),
-//      traverses every streetlight pole mesh and asserts each one stands on a sidewalk strip,
-//      never in a carriageway. This is the regression guard for lamps placed at cross-street
-//      intersections, where the avenue sidewalk is interrupted.
+//   2. placement assertions — build a fresh TownScene in-page (importing js/scenes/town.js for
+//      real) and assert scene content: every streetlight pole stands on a sidewalk strip, never
+//      in a carriageway (the regression guard for lamps placed at cross-street intersections,
+//      where the avenue sidewalk is interrupted); and the four plaza benches are registered
+//      seats whose sit/stand round-trip drops the camera to seat height and back.
 //
 // Requirements:
 //   - a local server serving the repo on port 8000 (npm run dev) — pass --port=NNN to override
@@ -131,11 +132,55 @@ const lamps = await page.evaluate(async () => {
 check('lamps-on-sidewalks', lamps.count > 0 && lamps.bad.length === 0,
   lamps.bad.length ? `poles off sidewalk: ${JSON.stringify(lamps.bad)}` : `${lamps.count} poles, all on sidewalk strips`);
 
+// Sitting-mechanic assertion: the four plaza benches are registered seats, and
+// driving the reusable controller sits the player down (camera drops to seat
+// height, seatY + eye = 0.505 + 0.65) and stands them back up on a second E.
+// Both transitions are glides, so a frame sampled mid-stand-up must land
+// strictly between the seated and standing eye heights — no one-frame pop.
+// Driven against the real gameState on a throwaway TownScene, then restored so
+// the live game is unaffected.
+const sitting = await page.evaluate(async () => {
+  const { TownScene } = await import('/js/scenes/town.js');
+  const { gameState } = await import('/js/core.js');
+  const s = new TownScene().initScene();
+  const seats = s.sitting.seats;
+  const p = gameState.player.pos;
+  const savedPos = p.clone();
+  const savedYaw = gameState.camera.rotation.y;
+  p.set(4.2, 1.7, 4.2);                        // right beside the NE plaza bench
+  const pressed = s.sitting.press(p);
+  for (let i = 0; i < 45; i++) s.sitting.update(1 / 60, false);  // settle the sit-down glide
+  const seatedY = p.y;
+  const stood = s.sitting.press(p);
+  const activeAfterStand = s.sitting.active !== null;
+  for (let i = 0; i < 6; i++) s.sitting.update(1 / 60, false);   // 0.1 s into the 0.35 s rise
+  const midRiseY = p.y;
+  for (let i = 0; i < 30; i++) s.sitting.update(1 / 60, false);  // finish the rise
+  const standY = p.y;
+  const fountainIsSeat = s.sitting.nearest({ x: 0, z: 0 }) !== null;
+  s.sitting.reset();
+  gameState.player.pos.copy(savedPos);
+  gameState.camera.rotation.y = savedYaw;
+  return {
+    count: seats.length,
+    radii: seats.map(se => Math.hypot(se.x, se.z)),
+    pressed, seatedY, stood, activeAfterStand, midRiseY, standY, fountainIsSeat
+  };
+});
+check('benches-are-seats', sitting.count === 4 && sitting.radii.every(r => Math.abs(r - 5.9) < 0.01),
+  `${sitting.count} seats at radius ${sitting.radii.map(r => r.toFixed(2)).join(', ')} (expected 4 @ 5.90)`);
+check('sit-stands-on-e', sitting.pressed && Math.abs(sitting.seatedY - 1.155) < 0.02 && sitting.stood &&
+  !sitting.activeAfterStand && !sitting.fountainIsSeat &&
+  sitting.midRiseY > sitting.seatedY + 0.05 && sitting.midRiseY < sitting.standY - 0.05 &&
+  Math.abs(sitting.standY - 1.7) < 0.01,
+  `E sat the player (eye ${sitting.seatedY.toFixed(3)}), second E rose smoothly ` +
+  `(${sitting.midRiseY.toFixed(3)} mid-rise) to ${sitting.standY.toFixed(3)}, fountain centre is not a seat`);
+
 check('no-page-errors', pageErrors.length === 0, pageErrors.join('; ') || 'none');
 check('no-console-errors', consoleErrors.length === 0, consoleErrors.join('; ') || 'none');
 if (warnings.length) console.warn('WARN music fallbacks:', warnings);
 writeFileSync(join(SHOTS, 'town-smoke-result.json'), JSON.stringify({
-  ok: fails === 0, port, shots: shots.map(({ name, path, stats, delta }) => ({ name, path, stats, delta })), lamps, pageErrors, consoleErrors, warnings
+  ok: fails === 0, port, shots: shots.map(({ name, path, stats, delta }) => ({ name, path, stats, delta })), lamps, sitting, pageErrors, consoleErrors, warnings
 }, null, 1));
 
 await browser.close();

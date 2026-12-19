@@ -130,9 +130,12 @@ export class SceneManager {
     });
 
     // Scene-specific key interactions: every non-repeat keypress is forwarded to the
-    // active scene's optional onPress(code) hook while in play.
+    // active scene's optional onPress(code) hook while in play. The sitting
+    // mechanic claims E first (sit on a nearby seat / stand up from one); the
+    // scene only sees E when sitting didn't consume it.
     addEventListener('keydown', (e) => {
       if (!e.repeat && this.isStarted && !gameState.inMenu && this.currentScene) {
+        if (e.code === 'KeyE' && this.currentScene.sitting?.press(gameState.player.pos)) return;
         this.currentScene.onPress?.(e.code);
       }
     });
@@ -147,11 +150,17 @@ export class SceneManager {
     // Clear any lingering interaction message from the previous scene.
     const prev = this.currentScene;
     if (prev && prev !== scene) prev.stopInteraction?.();
+    // A mid-seat scene switch must not strand the player: clear the sit state
+    // on the outgoing scene. The incoming scene is reset below too — the player
+    // can re-enter the same scene through the menu while still "seated".
+    prev?.sitting?.reset();
 
     // A fresh visit starts without a hint chip; the new scene may re-arm it in onEnter().
     hideInteractHint();
 
     this.currentScene = scene;
+    scene.setInteractHint(null);
+    scene.sitting?.reset();
     gameState.scene = scene.scene;
     gameState.inMenu = false;
     this.switchTimer = 0;
@@ -345,7 +354,12 @@ export class SceneManager {
         gameState.player.vy = 0;
         gameState.player.grounded = true;
       }
-      
+
+      // Sitting: lock the player to the seat (or stand up if they try to move
+      // or jump). Runs after physics so the seated eye height wins over the
+      // ground snap; also keeps the "sit" proximity hint in sync.
+      this.currentScene.sitting?.update(dt, moving);
+
       let bobT = 0;
       if (moving && gameState.player.grounded) bobT += dt * spd * 1.9;
       else bobT += dt * 0.6;

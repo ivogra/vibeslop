@@ -36,7 +36,7 @@ map edge — that's normal gameplay, not a failure; a real player steers around 
 ## `npm run smoke:town` — THE QUIET TOWN walkthrough + placement assertion
 
 Same harness as the ridgeway smoke (key `2`, wander the plaza and avenues, screenshots `town-*.png`
-in `tests/out/`, result in `tests/out/town-smoke-result.json`), plus two town-specific checks:
+in `tests/out/`, result in `tests/out/town-smoke-result.json`), plus three town-specific checks:
 
 - **scene reuse** — leaves to THE OLD FOREST and back, so a disposed/rebuilt scene would show up
   as a blank frame on the return
@@ -44,6 +44,12 @@ in `tests/out/`, result in `tests/out/town-smoke-result.json`), plus two town-sp
   traverses every streetlight pole mesh and asserts each stands on a sidewalk strip, never in a
   carriageway. This guards the intersection bug where avenue lamps placed at `z = 0` landed
   mid-road, because the avenue sidewalk is interrupted where cross streets meet.
+- **sitting** — same in-page `TownScene`: the four plaza benches are registered seats (radius 5.9 m
+  from the fountain), and driving `sitting.press()`/`update()` against the real `gameState` sits the
+  player down (eye at `seatY + eye` ≈ 1.155 m) and stands them back up on a second press — both as
+  glides, asserted by sampling a frame mid-stand-up strictly between the two heights and landing
+  exactly at standing height. The fountain centre must not read as a seat. Player state is restored
+  afterwards so the live game is unaffected.
 
 The placement assertion runs in the browser layer rather than `npm test` on purpose: the
 dependency-free layer never imports three-dependent scene modules (see above), and running

@@ -382,8 +382,8 @@ export class GraveyardScene extends BaseScene {
         const a = (t - this._dig.t0) / 1.1;               // the whole dig runs over ~1.1 s
         if (a <= 1) {
           shovelPivot.rotation.x = a < 0.3                // coil back, chop forward...
-            ? SH_REST + (SH_HIT - SH_REST) * smooth(a / 0.3)
-            : SH_HIT + (SH_REST - SH_HIT) * smooth((a - 0.3) / 0.7);   // ...then recover
+            ? SH_REST + (SH_HIT - SH_REST) * smooth(a / 0.3, 0, 1)
+            : SH_HIT + (SH_REST - SH_HIT) * smooth((a - 0.3) / 0.7, 0, 1);   // ...then recover
           if (a > 0.29 && !this._dig.fired) {             // strike: clods fly once
             this._dig.fired = true;
             burstClods(this._dig.slot);
