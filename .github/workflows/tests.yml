@@ -1,18 +1,24 @@
-# CI pipeline: runs the test suite on every push.
+# CI pipeline: runs the test suite on every push, then publishes the game to
+# GitHub Pages — but only from main, and only when the whole pipeline is green.
 #
-# Two independent jobs:
-#   test  — `npm test`: the fast, dependency-free suite (syntax-checks every module
-#           under js/ + the deterministic THE RIDGEWAY layout assertions). No install
-#           step: every test import is a Node built-in, so the job stays fast.
-#   smoke — the headless-browser walkthroughs (`npm run smoke` / `npm run smoke:town`):
-#           installs deps + Chromium via Playwright, serves the repo on port 8000
-#           (the walkthroughs' default) and runs both scenes end to end.
+# Three jobs:
+#   test   — `npm test`: the fast, dependency-free suite (syntax-checks every module
+#            under js/ + the deterministic per-scene layout assertions). No install
+#            step: every test import is a Node built-in, so the job stays fast.
+#   smoke  — the headless-browser walkthroughs (`npm run smoke` / `npm run smoke:town`):
+#            installs deps + Chromium via Playwright, serves the repo on port 8000
+#            (the walkthroughs' default) and runs both scenes end to end.
+#   deploy — stages the site files (index.html, styles.css, js/) and publishes them
+#            to GitHub Pages. `needs: [test, smoke]` gates it on a fully green
+#            pipeline; `if: github.ref == 'refs/heads/main'` keeps every other
+#            branch from deploying. Needs one-time repo setup:
+#            Settings -> Pages -> Source -> "GitHub Actions".
 #
 # Extending this pipeline:
 #   - new smoke walkthrough  -> add one `npm run smoke:<scene>` line to the smoke job
 #   - new deterministic check -> extend tests/run.mjs (no workflow change needed)
-#   - new test category      -> add a job; workflow-level concurrency and permissions
-#                               already apply to every job
+#   - new test category      -> add a job; workflow-level concurrency and per-job
+#                               timeouts already apply to every job
 name: Tests
 
 on:
@@ -24,7 +30,8 @@ concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 
-# Read-only token: the jobs only check code out, they never write back.
+# Default token is read-only — test/smoke only check code out. The deploy job
+# overrides this with the write permissions the Pages actions require.
 permissions:
   contents: read
 
@@ -86,3 +93,54 @@ jobs:
           path: tests/out
           if-no-files-found: ignore
           retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # deploy — publishes the game to GitHub Pages at
+  # https://ivogra.github.io/vibeslop/. Gated behind BOTH test jobs
+  # (needs:), so a failing suite never ships, and restricted to main
+  # (the workflow runs on every branch push; this job skips everywhere else).
+  #
+  # One-time repo setup required: Settings -> Pages -> Source -> "GitHub Actions".
+  # Until that is set, this job fails with a clear "Pages not enabled" error —
+  # enable it, then re-run this workflow from the Actions tab (no push needed).
+  # ---------------------------------------------------------------------------
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.ref == 'refs/heads/main'
+    needs: [test, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Overrides the workflow-wide read-only token: deploying needs write access
+    # to Pages plus an OIDC token proving the deployment's origin.
+    permissions:
+      contents: read    # check the repo out
+      pages: write      # create the Pages deployment
+      id-token: write   # verify the deployment originates from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      # Stage only the site files — tests/, configs and docs stay out of the
+      # published artifact. There is no build step: the game is plain ES modules.
+      # No .nojekyll needed: artifact-based Pages deployments are served as-is,
+      # Jekyll never runs (and upload-pages-artifact v4+ strips dotfiles anyway).
+      - name: Stage site files
+        run: |
+          mkdir -p _site
+          cp index.html styles.css _site/
+          cp -r js _site/js
+
+      # Keep upload-pages-artifact and deploy-pages on the SAME major version:
+      # they must share an artifact backend or the deploy step can't find the
+      # upload (mixing v3 upload with v4+ deploy is a known failure mode).
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
