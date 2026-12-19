@@ -32,6 +32,22 @@ switches to THE RIDGEWAY with key `4`, and walks toward the stairs while capturi
 A JSON summary lands in `tests/out/smoke-result.json`. Holding W blindly can stall against a tree or
 map edge — that's normal gameplay, not a failure; a real player steers around obstacles with the mouse.
 
+## `npm run smoke:town` — THE QUIET TOWN walkthrough + placement assertion
+
+Same harness as the ridgeway smoke (key `2`, wander the plaza and avenues, screenshots `town-*.png`
+in `tests/out/`, result in `tests/out/town-smoke-result.json`), plus two town-specific checks:
+
+- **scene reuse** — leaves to THE OLD FOREST and back, so a disposed/rebuilt scene would show up
+  as a blank frame on the return
+- **lamps-on-sidewalks** — builds a fresh `TownScene` in-page (real `import` of `js/town.js`),
+  traverses every streetlight pole mesh and asserts each stands on a sidewalk strip, never in a
+  carriageway. This guards the intersection bug where avenue lamps placed at `z = 0` landed
+  mid-road, because the avenue sidewalk is interrupted where cross streets meet.
+
+The placement assertion runs in the browser layer rather than `npm test` on purpose: the
+dependency-free layer never imports three-dependent scene modules (see above), and running
+`town.js` under Node would need `three` plus canvas stubs as test-only dependencies.
+
 Requirements:
 - a local server serving the repo on port 8000 — `npm run dev` (pass `--port=NNN` to override)
 - Playwright is already a devDependency here (`npm i` if missing); make sure its Chromium is installed:

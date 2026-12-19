@@ -29,8 +29,9 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 /tests/
 ├── run.mjs                   # test runner → npm test
 ├── hillpath-layout.test.mjs  # deterministic THE RIDGEWAY geometry/walkability assertions
-└── smoke/                    # headless-browser walkthrough → npm run smoke
-    ├── ridgeway-smoke.mjs    # starts the game, walks to the ridge, pixel-checks frames
+└── smoke/                    # headless-browser walkthroughs
+    ├── ridgeway-smoke.mjs    # starts the game, walks to the ridge, pixel-checks frames → npm run smoke
+    ├── town-smoke.mjs        # THE QUIET TOWN walkthrough + lamp-placement assertion → npm run smoke:town
     └── png-stats.mjs         # dependency-free screenshot decoder + frame stats
 ```
 
@@ -77,6 +78,15 @@ A fenced burial ground under a full moon: weathered headstones, flat mounds and 
 - **Per-visit reset**: `onEnter()` removes freshly dug graves (they don't linger across visits) and frees their slots/colliders; the weathered headstones and mounds placed at boot are permanent. Old vs. fresh slots are distinguished by `type` being `null` for diggable ones.
 - **Props**: fence pickets/rails split around the gate gap, flickering lantern post near the gate, four dead trees inside (plus two unreachable outside silhouettes), wisp fireflies over the grounds. The terrain is a gentle undulating height field with a terrain-conforming dirt patch at the gate; collision clamps to the fence plus circle push-outs for headstones/trees/shovel/lantern.
 - **Music**: `PROFILES.graveyard` in `music.js` — cold Dm drone, heartbeat bass pulse, and two "piano" layers synthesised with `s("user")` + inharmonic `.partials()` (hammer-struck string approximation): sparse minor-second clusters (D-Eb, G-Bb) low down, tritone stacks high up, all stretched with `/2` and drowned in delay like notes falling into open graves. Plus crackle and wind. No samples.
+
+### THE QUIET TOWN (`town`) Scene
+A moonlit neon grid — the town's contrast piece against the natural landscapes: three north–south avenues (x = -56, 0, +56) crossed by three east–west streets (z = -96, 0, +96), a central plaza with the fountain, and a fenced park in the south-west corner.
+- **Deterministic layout**: `mulberry32`-seeded RNG (`initScene()` top) so the town looks identical on every visit. Buildings come from row walkers (`rowNS`, `rowEW`, `rowEdge`) that drop boxes every few metres and run them through `rectFree()` (overlap rejection with a 2.2 m alley margin + world bounds) and `inPark()` (the park block stays clear). Roads/sidewalks are segmented (`segmentsExcluding()`) so no two coplanar surfaces overlap at intersections (z-fighting).
+- **Neon system**: every placed building gets dressed by `decorate()` — storefront planes, neon strips over the door, vertical blade signs (`bladeTexture()`: canvas text stacked in a glowing tube border, `ry + π/2` so the face looks along the street), roofline and corner tubes. `NEON` is the shared 8-colour palette; `SIGN_WORDS` the sign vocabulary. Two plaza billboards (`addBillboard()`, canvas `billboardTexture()`) face the fountain from opposite corners. The square is framed by a cyan rim ring (torus) and cyan/magenta curb-light lines on the main avenue and cross street.
+- **Flicker**: `flickers[]` registry — entries (sign materials, glow sprites, their point lights) dim/brown-out on layered sine cycles in the scene tick; capped at 26 entries.
+- **Light budget**: warm sodium streetlights with real `PointLight`s only on the main avenue; side avenues reuse the same lamp look with emissive heads + glow sprites (no lights). Lamp loops skip the plaza and any cross-street intersection (`EW_ROADS.some(...)` guard) so a pole never stands in a carriageway — the avenue sidewalk is interrupted at intersections, so a lamp placed at `z = 0` would land mid-road. Facade window textures double as `emissiveMap`s so lit rooms glow without extra lights. Sign point lights are capped (`signLights`).
+- **Collision**: building + fence AABBs in one list (`boxCollide`), billboard legs as circle colliders (`circleCollide`), fountain push-out, plus world-bounds clamps.
+- **Music**: `PROFILES.town` in `music.js`, unchanged.
 
 ### Three.js Integration
 - All modules properly import Three.js
@@ -174,7 +184,8 @@ A fenced burial ground under a full moon: weathered headstones, flat mounds and 
 
 ```bash
 npm test    # syntax-check every module + deterministic THE RIDGEWAY layout checks (no dependencies)
-npm run smoke   # optional, heavy: headless Chromium walks the ridgeway scene and pixel-checks frames
+npm run smoke       # optional, heavy: headless Chromium walks the ridgeway scene and pixel-checks frames
+npm run smoke:town  # optional, heavy: THE QUIET TOWN walkthrough + in-page lamp-placement assertion
 ```
 
 - `npm test` is fast, dependency-free and reproducible. It asserts the hillpath scene is walkable
@@ -187,6 +198,9 @@ npm run smoke   # optional, heavy: headless Chromium walks the ridgeway scene an
   JSON land in gitignored `tests/out/`. It fails on any page/console error, blank frames, a camera
   that never moved during the walk, or a frozen render loop at the end. Holding W blindly can stall
   against a tree — normal gameplay; the test asserts movement happened and the scene stays alive.
+- `npm run smoke:town` is the same harness for THE QUIET TOWN, plus a placement assertion: it builds
+  a fresh `TownScene` in-page and checks every streetlight pole stands on a sidewalk strip, never in
+  a carriageway (the intersection-lamp regression).
 - Details: `tests/README.md`.
 
 ## Extending the Project
