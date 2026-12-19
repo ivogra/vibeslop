@@ -35,8 +35,13 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
     ├── collide.js   # Runtime collision push-outs (circle + AABB)
     └── sitting.js   # Reusable sit/stand controller (E-key seating; scenes register seats)
 /tests/
-├── run.mjs                   # test runner → npm test
+├── run.mjs                   # test runner → npm test (picks up every *.test.mjs automatically)
+├── README.md                 # test-layer documentation
 ├── hillpath-layout.test.mjs  # deterministic THE RIDGEWAY geometry/walkability assertions
+├── forest-layout.test.mjs    # deterministic THE OLD FOREST lake/tree-ring/spawn assertions
+├── hills-layout.test.mjs     # deterministic THE STEEP HILL farmhouse/door/grove/skirt assertions
+├── graveyard-layout.test.mjs # deterministic THE HOLLOW GRAVEYARD grid/collider/spawn assertions
+├── town-layout.test.mjs      # deterministic THE QUIET TOWN grid/segment/lamp/plaza assertions
 └── smoke/                    # headless-browser walkthroughs
     ├── ridgeway-smoke.mjs    # starts the game, walks to the ridge, pixel-checks frames → npm run smoke
     ├── town-smoke.mjs        # THE QUIET TOWN walkthrough + lamp-placement assertion → npm run smoke:town
@@ -83,6 +88,12 @@ A winding path climbs from the meadow to stone stairs that rise beside a hill hu
 - **Stone Oven**: an outdoor bread oven built entirely of stone sits at the far end of the gravel clearing, on the side facing the moon (opposite the stairs). Centre is `G + d*(rEdge - OV_OFF)` along the stair axis (`OV_OFF` a lockable constant in `js/scenes/hillpath.js`), arched mouth opening back toward the plaza, tapering stone chimney on its nr flank, glowing ember bed inside — and it is added to the scene's solid colliders so players can't walk through it.
 - **Lockable constants** in `initScene()`: tread 0.45 m × 16 steps, clearing ellipse 9 × 6.5 m, hut footprint 8 × 5 m — keep-outs (`keepOut`) protect path/stair corridor, clearing interior and building pad from trees and shrubs.
 - **Gravel disc and dirt border** are terrain-conforming fans sampled from `groundH` (never float over the ramp at the clearing rim); gravel texture uses planar UVs so it tiles across the whole footprint.
+
+### THE STEEP HILL (`hills`) Scene Layout
+One steep conical hill rises from a flat plain: a farmhouse on the crest, a pine grove at the top, distant city lights and hills on the horizon.
+- **Terrain is one closed-form height field** (`groundH`): a cone (`30 − 0.3·r`) plus two undulation waves that **fade to zero via a smoothstep over the outer `SKIRT_FADE` (25 m) metres of the hill radius** — the hill blends seamlessly into the plain with no discontinuity ring at `HILL_R` (an earlier version switched the waves off abruptly at the radius, leaving a ~2 m cliff ring at r = 100; `tests/hills-layout.test.mjs` asserts continuity across the radius and pins the fade line, since mirrored test math can't see scene-body edits).
+- **Summit grove**: 80 pines placed by rejection sampling around the crest (`height > 25 ∧ r > 30`, radius band 30–80 m). The qualifying region is sparse (~4% of samples), so the loop is allowed 4000 tries to fill the cap — with 500 it only managed ~20 trees.
+- **Farmhouse** sits on the crest with a foundation sampled from the terrain at its footprint corners; the door mesh and the `doorPos` interaction point both sit on the collision-box face, and the "check the door" hint shows only within 4 m of the door.
 
 ### THE HOLLOW GRAVEYARD (`graveyard`) Scene
 A fenced burial ground under a full moon: weathered headstones, flat mounds and dead trees stand in rows behind an iron fence with a south gate; the player spawns at the gate facing a shovel stuck in trodden earth.
@@ -196,16 +207,26 @@ A moonlit neon grid — the town's contrast piece against the natural landscapes
 **Run after any change that touches `js/` — at minimum `npm test`:**
 
 ```bash
-npm test    # syntax-check every module + deterministic THE RIDGEWAY layout checks (no dependencies)
+npm test    # syntax-check every module + deterministic per-scene layout checks (no dependencies)
 npm run smoke       # optional, heavy: headless Chromium walks the ridgeway scene and pixel-checks frames
 npm run smoke:town  # optional, heavy: THE QUIET TOWN walkthrough + in-page lamp-placement assertion
 ```
 
-- `npm test` is fast, dependency-free and reproducible. It asserts the hillpath scene is walkable
-  (stair rises ≤ the movement snap), terrain-consistent, and that forest/fireflies/shrubs stay inside
-  their side rules. Layout constants are read from `js/scenes/hillpath.js` via regex, so retyping one fails
-  the test loudly; if you restructure the scene's mirrored math (`shelf`, `keepOut`, `sideOfPath`…),
-  update `tests/hillpath-layout.test.mjs` too.
+- `npm test` is fast, dependency-free and reproducible. It runs one deterministic suite per scene
+  (`tests/<scene>-layout.test.mjs`, picked up automatically by `tests/run.mjs`): THE RIDGEWAY
+  walkability (stair rises ≤ the movement snap, terrain-consistent, forest/fireflies/shrubs inside
+  their side rules), THE OLD FOREST (lake holds water, push-out ring contains the water surface,
+  tree ring avoids lake and clearing, props on dry land), THE STEEP HILL (farmhouse foundation,
+  door mesh on the collision face + interact point on the visible door, hint reachability, summit
+  grove fills its tree cap, terrain continuous across the hill radius — no skirt cliff, playable
+  slope), THE HOLLOW GRAVEYARD (grave grid inside the fence with safe spacing, south→north dig
+  order, disjoint colliders, clear spawn, shovel on the dirt patch, fireflies inside
+  the fence, spawn faces the shovel) and THE QUIET TOWN (grid constants, segmented road surfaces so
+  nothing z-fights at intersections, geometric lamp/dash rules, plaza furniture radii, cars on
+  carriageways, park rejection rect). Layout constants are regex-extracted from the scene sources,
+  so retyping one fails the test loudly; if you restructure a scene's mirrored math (`shelf`,
+  `keepOut`, `groundH`…), update the matching test file too. See `tests/README.md` for the full
+  list of checks per scene.
 - `npm run smoke` needs a running server (`npm run dev`) plus Playwright (already a devDependency)
   with Chromium installed (`npx playwright install --with-deps chromium`). Screenshots and the result
   JSON land in gitignored `tests/out/`. It fails on any page/console error, blank frames, a camera
@@ -218,7 +239,7 @@ npm run smoke:town  # optional, heavy: THE QUIET TOWN walkthrough + in-page lamp
   the camera to seat height (`seatY + eye`) and back.
 - Details: `tests/README.md`.
 
-**Continuous Integration** — `.github/workflows/tests.yml` runs on every push (plus on demand via the Actions tab) as two independent jobs. `test` runs `npm test` with no install step (every test import is a Node built-in). `smoke` runs the Playwright walkthroughs end to end: `npm ci`, `npx playwright install --with-deps chromium`, a temporary `http-server` on port 8000 (the walkthroughs' default), then `npm run smoke` + `npm run smoke:town`, uploading `tests/out/` (screenshots + JSON results) as an artifact on failure. Workflow-level concurrency (a newer push cancels an in-progress run), the read-only token and per-job timeouts apply to both jobs. Both jobs install Node via `node-version-file: .nvmrc`, so CI runs exactly the version pinned in `/.nvmrc` — the same file `nvm use` reads locally. When upgrading Node, bump `.nvmrc`; it is the single source of truth for the CI/local version match. Because CI runners have no GPU, the smoke scripts launch Chromium with `--enable-unsafe-swiftshader` (software WebGL) whenever `CI` is set — GitHub Actions sets that automatically; local runs are unaffected. To extend: a new smoke walkthrough is one `npm run smoke:<scene>` line in the smoke job; a new deterministic check belongs in `tests/run.mjs` (no workflow change); a new test category is a new job. Per the agent instructions above, the workflow has no automated tests of its own; a YAML syntax check is sufficient when editing it.
+**Continuous Integration** — `.github/workflows/tests.yml` runs on every push (plus on demand via the Actions tab) as two independent jobs. `test` runs `npm test` with no install step (every test import is a Node built-in). `smoke` runs the Playwright walkthroughs end to end: `npm ci`, `npx playwright install --with-deps chromium`, a temporary `http-server` on port 8000 (the walkthroughs' default), then `npm run smoke` + `npm run smoke:town`, uploading `tests/out/` (screenshots + JSON results) as an artifact on failure. Workflow-level concurrency (a newer push cancels an in-progress run), the read-only token and per-job timeouts apply to both jobs. Both jobs install Node via `node-version-file: .nvmrc`, so CI runs exactly the version pinned in `/.nvmrc` — the same file `nvm use` reads locally. When upgrading Node, bump `.nvmrc`; it is the single source of truth for the CI/local version match. Because CI runners have no GPU, the smoke scripts launch Chromium with `--enable-unsafe-swiftshader` (software WebGL) whenever `CI` is set — GitHub Actions sets that automatically; local runs are unaffected. To extend: a new smoke walkthrough is one `npm run smoke:<scene>` line in the smoke job; a new deterministic check belongs in a `tests/<scene>-layout.test.mjs` suite (`tests/run.mjs` picks up every `*.test.mjs` automatically, so no workflow change is needed); a new test category is a new job. Per the agent instructions above, the workflow has no automated tests of its own; a YAML syntax check is sufficient when editing it.
 
 ## Extending the Project
 

@@ -29,9 +29,17 @@ for (const abs of collectModules(join(root, 'js'))) {
   else { failed++; console.error(`  FAIL ${rel}\n${r.stderr.toString().trim()}`); }
 }
 
-console.log('== hillpath layout checks ==');
-const layout = spawnSync(node, [join(root, 'tests', 'hillpath-layout.test.mjs')], { cwd: root, stdio: 'inherit' });
-if (layout.status !== 0) failed++;
+console.log('== scene layout checks ==');
+// Every deterministic suite lives in tests/<scene>-layout.test.mjs and exits non-zero
+// on failure (see tests/README.md).
+const testDir = join(root, 'tests');
+const testFiles = readdirSync(testDir).filter(f => f.endsWith('.test.mjs')).sort();
+if (!testFiles.length) { failed++; console.error('  FAIL no *.test.mjs suites found in tests/'); }
+for (const f of testFiles) {
+  console.log(`-- ${f}`);
+  const r = spawnSync(node, [join(testDir, f)], { cwd: root, stdio: 'inherit' });
+  if (r.status !== 0) failed++;
+}
 
 console.log(failed ? `\n${failed} test step(s) failed` : '\nALL TESTS PASSED');
 process.exitCode = failed ? 1 : 0;

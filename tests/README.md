@@ -8,16 +8,44 @@ Runs `tests/run.mjs`:
 
 1. **syntax check** — `node --check` on every module under `js/` (recursively, including the
    `scenes/`, `world/`, `audio/` and `utils/` subfolders)
-2. **THE RIDGEWAY layout checks** (`hillpath-layout.test.mjs`) — seeded, reproducible assertions:
-   - stairs are walkable (every rise ≤ the movement-snap step of `main.js`), tread surfaces match the terrain exactly
-   - flank forest fills its band only on the building/forest side of the path, never crowds the hut, starts above the hill's rise threshold
-   - clearing ring leaves an opening facing the stairs; fireflies and shrub patch fit inside keep-outs
-   - the main path meets the stair axis cleanly with a walkable gradient
+2. **scene layout checks** — one deterministic suite per scene, every `tests/<scene>-layout.test.mjs`
+   file is picked up automatically by the runner:
+   - `hillpath-layout.test.mjs` (THE RIDGEWAY): stairs are walkable (every rise ≤ the movement-snap
+     step of `main.js`), tread surfaces match the terrain exactly, the flank forest fills its band
+     only on the building/forest side, the clearing ring leaves an opening facing the stairs,
+     fireflies/shrubs fit inside keep-outs, the main path meets the stair axis, the stone oven sits
+     on the flat far end of the clearing.
+   - `forest-layout.test.mjs` (THE OLD FOREST): the lake basin actually holds water (bed below the
+     water surface, ≥80% of the water disc submerged), the player push-out ring contains the whole
+     water surface (the lake can't be waded), the 170-pine ring avoids the lake and the spawn
+     clearing, log/stump/spawn stand on dry land inside the world clamp, the meadow is walkable.
+   - `hills-layout.test.mjs` (THE STEEP HILL): the farmhouse foundation matches its sampled
+     footprint, the door mesh sits on the collision-box face and the interact point is on the
+     visible door, the door hint is reachable from the door face but hidden at spawn, the summit
+     grove fills its 80-tree cap within the loop's try budget, the terrain is continuous across
+     the hill radius (the skirt fade that removed the old cliff ring — the fade line itself is
+     pinned by regex, since mirrored math can't see scene-body edits), and the steepest gradient
+     across the whole mesh is a slope not a cliff.
+   - `graveyard-layout.test.mjs` (THE HOLLOW GRAVEYARD): terrain inside the fence is gentle, all
+     56 grave slots sit inside the fence with collider-safe spacing, rows scan south→north (E digs
+     the nearest grave first), no static colliders overlap, the spawn is clear and inside the
+     movement clamp, the gate gap is centred on the spawn, the shovel stands on the trodden-earth
+     patch, fireflies stay inside the fence, the spawn yaw faces the shovel.
+   - `town-layout.test.mjs` (THE QUIET TOWN): road-grid constants agree (`FRONT = ROAD_W/2 +
+     SIDEWALK`), cross-street/sidewalk surfaces are segmented so nothing overlaps at intersections
+     (the z-fight guard), lane dashes and streetlight poles follow the geometric rules (on a
+     sidewalk strip, clear of crossings and the plaza disc — the fast twin of the smoke
+     assertion), plaza benches/billboards sit between the fountain push-out and the rim, parked
+     cars stay on carriageways, the park rejection rect covers the park ground.
 
-`hillpath-layout.test.mjs` mirrors the scene's terrain/shelf/tree math. Layout **constants** are
-regex-extracted from `js/scenes/hillpath.js`, so renaming or retyping one (e.g. `GRAVEL`, `STAIR_TREAD`)
-fails the test loudly. If you restructure the mirrored *functions* (`shelf`, `keepOut`, `sideOfPath`…),
-update this file too — until then it can silently drift from the scene.
+The suites mirror each scene's terrain/placement math and regex-extract the layout **constants**
+from the scene source, so renaming or retyping one (e.g. `GRAVEL`, `STAIR_TREAD`, `ROAD_W`) fails
+the test loudly. If you restructure the mirrored *functions* (`shelf`, `keepOut`, `groundH`…),
+update the matching test file too — until then it can silently drift from the scene. As a
+mitigation for exactly that drift, a few load-bearing scene lines are additionally pinned by
+regex (e.g. the hills skirt-fade line), so deleting them fails the test instead of passing
+against a stale mirror. The suites never import three-dependent scene modules; everything is
+plain Node.
 
 ## `npm run smoke` — headless-browser walkthrough (optional, heavy)
 

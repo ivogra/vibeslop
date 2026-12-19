@@ -5,6 +5,13 @@ import { gameState } from '../core.js';
 import { makeMoon, makeSky, setupMoonlight, setupAtmosphere, NIGHT_SKY } from '../world/environment.js';
 import { makePines, makeMeadowFireflies, makeTerrain, makeRocks } from '../world/worldgen.js';
 import { boxCollide } from '../utils/collide.js';
+import { smooth } from '../utils/mathx.js';
+
+// The hill is a cone of PEAK_H metres; its radius is HILL_R and the terrain undulation
+// fades to zero over the outer SKIRT_FADE metres, so the hill blends seamlessly into
+// the flat plain instead of ending in a cliff ring at the radius boundary.
+const HILL_R = 100;
+const SKIRT_FADE = 25;
 
 
 function makeFarmhouse(scene, position, groundH) {
@@ -124,13 +131,15 @@ export class HillsScene extends BaseScene {
       
       // Steep hill with sharp gradient
       let h = 0;
-      if (distFromHill < 100) {
+      if (distFromHill < HILL_R) {
         const steepness = 0.3;
         const height = Math.max(0, 30 - distFromHill * steepness);
         h += height;
         
-        h += Math.sin(wx * 0.08) * Math.cos(wz * 0.08) * 5;
-        h += Math.sin(distFromHill * 0.05) * 3;
+        // Undulation fades out over the outer SKIRT_FADE metres (zero slope at the
+        // boundary), so the terrain meets the plain without a discontinuity.
+        const fade = smooth(HILL_R - distFromHill, 0, SKIRT_FADE);
+        h += (Math.sin(wx * 0.08) * Math.cos(wz * 0.08) * 5 + Math.sin(distFromHill * 0.05) * 3) * fade;
       }
       
       // Make the ground not disappear at the base
@@ -142,8 +151,10 @@ export class HillsScene extends BaseScene {
 
     // --- trees at top of hill only ---
     const treePos = [];
-    // Generate trees only at the top of the hill (where height is highest)
-    for (let i = 0; i < 500 && treePos.length < 80; i++) {
+    // Generate trees only at the top of the hill (where height is highest). The
+    // qualifying region is sparse (~4% of samples), so the guard allows many tries
+    // to fill the 80-tree cap.
+    for (let i = 0; i < 4000 && treePos.length < 80; i++) {
       const a = Math.random() * Math.PI * 2;
       const r = Math.random() * 50 + 30; // Place trees around the hill top
       const x = Math.cos(a) * r;
