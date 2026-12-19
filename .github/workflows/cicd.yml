@@ -19,7 +19,7 @@
 #   - new deterministic check -> extend tests/run.mjs (no workflow change needed)
 #   - new test category      -> add a job; workflow-level concurrency and per-job
 #                               timeouts already apply to every job
-name: Tests
+name: CI/CD
 
 on:
   push:
