@@ -8,12 +8,25 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const node = process.execPath;
 
+// Recursively collect every .js module under js/ (top level plus the
+// scenes/, world/, audio/ and utils/ subfolders).
+function collectModules(dir) {
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...collectModules(p));
+    else if (entry.name.endsWith('.js')) out.push(p);
+  }
+  return out;
+}
+
 let failed = 0;
 console.log('== syntax check ==');
-for (const f of readdirSync(join(root, 'js')).filter(f => f.endsWith('.js'))) {
-  const r = spawnSync(node, ['--check', join(root, 'js', f)], { cwd: root, stdio: 'pipe' });
-  if (r.status === 0) console.log(`  ok   js/${f}`);
-  else { failed++; console.error(`  FAIL js/${f}\n${r.stderr.toString().trim()}`); }
+for (const abs of collectModules(join(root, 'js'))) {
+  const rel = abs.slice(root.length + 1);
+  const r = spawnSync(node, ['--check', abs], { cwd: root, stdio: 'pipe' });
+  if (r.status === 0) console.log(`  ok   ${rel}`);
+  else { failed++; console.error(`  FAIL ${rel}\n${r.stderr.toString().trim()}`); }
 }
 
 console.log('== hillpath layout checks ==');

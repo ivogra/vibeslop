@@ -6,7 +6,7 @@
 //   1. walkthrough checks — every frame renders (not blank/black), the camera moves, the render
 //      loop stays alive, no page/console errors. Holding keys blindly can stall against buildings
 //      (normal gameplay), so the pass criteria are "moved at least once" + "still animating".
-//   2. placement assertion — builds a fresh TownScene in-page (importing js/town.js for real),
+//   2. placement assertion — builds a fresh TownScene in-page (importing js/scenes/town.js for real),
 //      traverses every streetlight pole mesh and asserts each one stands on a sidewalk strip,
 //      never in a carriageway. This is the regression guard for lamps placed at cross-street
 //      intersections, where the avenue sidewalk is interrupted.
@@ -109,7 +109,7 @@ check('scene-alive-at-end', deltas.at(-1) > 0.02, `final-frame delta ${deltas.at
 // sidewalk strips are the 3 m band beyond each carriageway edge, interrupted at
 // intersections (which is exactly where a misplaced lamp would end up mid-road).
 const lamps = await page.evaluate(async () => {
-  const { TownScene } = await import('/js/town.js');
+  const { TownScene } = await import('/js/scenes/town.js');
   const s = new TownScene().initScene();
   const NS = [-56, 0, 56], EW = [-96, 0, 96];
   const poles = [];

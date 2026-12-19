@@ -1,14 +1,14 @@
 // Main game module
 import * as THREE from 'three';
 import { initRenderer, initCamera, initControls, initGameElements, gameState } from './core.js';
-import { ForestScene } from './forest.js';
-import { TownScene } from './town.js';
-import { HillsScene } from './hills.js';
-import { HillPathScene } from './hillpath.js';
-import { GraveyardScene } from './graveyard.js';
-import { makeMoon, makeSky } from './environment.js';
-import { makeGlowTexture } from './textures.js';
-import { musicEngine } from './music.js';
+import { ForestScene } from './scenes/forest.js';
+import { TownScene } from './scenes/town.js';
+import { HillsScene } from './scenes/hills.js';
+import { HillPathScene } from './scenes/hillpath.js';
+import { GraveyardScene } from './scenes/graveyard.js';
+import { makeMoon, makeSky } from './world/environment.js';
+import { makeGlowTexture } from './world/textures.js';
+import { musicEngine } from './audio/music.js';
 
 function hideInteractHint() {
   document.getElementById('interact-hint')?.classList.remove('show');

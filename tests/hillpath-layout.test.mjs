@@ -1,7 +1,7 @@
 // THE RIDGEWAY layout verification — asserts the hillpath scene is walkable, self-consistent
 // and visually clean. No dependencies; deterministic (seeded RNG) so results are reproducible.
 //
-// Layout CONSTANTS are read from js/hillpath.js via regex: renaming or retyping a constant
+// Layout CONSTANTS are read from js/scenes/hillpath.js via regex: renaming or retyping a constant
 // fails this test loudly instead of letting the mirror silently drift.
 // The mirrored MATH (nat/shelf/keepOut/sideOfPath) duplicates the scene closures — if you
 // restructure those functions, update this file too (see tests/README.md).
@@ -11,11 +11,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-const src = readFileSync(join(repoRoot, 'js', 'hillpath.js'), 'utf8');
+const src = readFileSync(join(repoRoot, 'js', 'scenes', 'hillpath.js'), 'utf8');
 
 function grab(re, what) {
   const m = re.exec(src);
-  if (!m) throw new Error(`could not find "${what}" in js/hillpath.js — update tests/hillpath-layout.test.mjs`);
+  if (!m) throw new Error(`could not find "${what}" in js/scenes/hillpath.js — update tests/hillpath-layout.test.mjs`);
   return m;
 }
 

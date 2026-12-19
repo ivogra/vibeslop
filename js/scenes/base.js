@@ -1,6 +1,6 @@
 // Base scene class
 import * as THREE from 'three';
-import { PROFILES } from './music.js';
+import { PROFILES } from '../audio/music.js';
 
 export class BaseScene {
   constructor(key, name, sub) {

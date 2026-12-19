@@ -1,12 +1,12 @@
 // Hillside path scene implementation — winding path to stone stairs beside a hill hut, gravel clearing ringed by pines
 import * as THREE from 'three';
-import { BaseScene } from './scene.js';
-import { clamp01, smooth } from './mathx.js';
-import { canvasTex } from './textures.js';
-import { makeMoon, makeSky, setupMoonlight, setupAtmosphere, NIGHT_SKY } from './environment.js';
-import { makeFireflies, makeTerrain, makePines } from './worldgen.js';
-import { circleCollide } from './collide.js';
-import { buildHut, buildOven } from './buildings.js';
+import { BaseScene } from './base.js';
+import { clamp01, smooth } from '../utils/mathx.js';
+import { canvasTex } from '../world/textures.js';
+import { makeMoon, makeSky, setupMoonlight, setupAtmosphere, NIGHT_SKY } from '../world/environment.js';
+import { makeFireflies, makeTerrain, makePines } from '../world/worldgen.js';
+import { circleCollide } from '../utils/collide.js';
+import { buildHut, buildOven } from '../world/buildings.js';
 
 // Diagonal grade direction (-54,-37) meadow -> (+60,+46) ridge
 const GX = 0.8, GZ = 0.6;

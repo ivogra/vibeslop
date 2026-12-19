@@ -1,11 +1,11 @@
 // Town scene implementation — THE QUIET TOWN: a moonlit grid of streets where
 // the only light that matters comes from the signs.
 import * as THREE from 'three';
-import { BaseScene } from './scene.js';
-import { makeMoon, makeSky, setupMoonlight, setupAtmosphere, NIGHT_SKY } from './environment.js';
-import { makeGlowTexture } from './textures.js';
-import { makePines } from './worldgen.js';
-import { boxCollide, circleCollide } from './collide.js';
+import { BaseScene } from './base.js';
+import { makeMoon, makeSky, setupMoonlight, setupAtmosphere, NIGHT_SKY } from '../world/environment.js';
+import { makeGlowTexture } from '../world/textures.js';
+import { makePines } from '../world/worldgen.js';
+import { boxCollide, circleCollide } from '../utils/collide.js';
 
 // Deterministic RNG (mulberry32) so the town layout is identical on every visit.
 function mulberry32(seed) {

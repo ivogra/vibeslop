@@ -1,10 +1,10 @@
 // Hills scene implementation
 import * as THREE from 'three';
-import { BaseScene } from './scene.js';
-import { gameState } from './core.js';
-import { makeMoon, makeSky, setupMoonlight, setupAtmosphere, NIGHT_SKY } from './environment.js';
-import { makePines, makeMeadowFireflies, makeTerrain, makeRocks } from './worldgen.js';
-import { boxCollide } from './collide.js';
+import { BaseScene } from './base.js';
+import { gameState } from '../core.js';
+import { makeMoon, makeSky, setupMoonlight, setupAtmosphere, NIGHT_SKY } from '../world/environment.js';
+import { makePines, makeMeadowFireflies, makeTerrain, makeRocks } from '../world/worldgen.js';
+import { boxCollide } from '../utils/collide.js';
 
 
 function makeFarmhouse(scene, position, groundH) {

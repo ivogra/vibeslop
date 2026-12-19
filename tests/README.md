@@ -6,7 +6,8 @@ Two layers, both runnable without a bundler or build step (the repo runs as nati
 
 Runs `tests/run.mjs`:
 
-1. **syntax check** — `node --check` on every module in `js/`
+1. **syntax check** — `node --check` on every module under `js/` (recursively, including the
+   `scenes/`, `world/`, `audio/` and `utils/` subfolders)
 2. **THE RIDGEWAY layout checks** (`hillpath-layout.test.mjs`) — seeded, reproducible assertions:
    - stairs are walkable (every rise ≤ the movement-snap step of `main.js`), tread surfaces match the terrain exactly
    - flank forest fills its band only on the building/forest side of the path, never crowds the hut, starts above the hill's rise threshold
@@ -14,7 +15,7 @@ Runs `tests/run.mjs`:
    - the main path meets the stair axis cleanly with a walkable gradient
 
 `hillpath-layout.test.mjs` mirrors the scene's terrain/shelf/tree math. Layout **constants** are
-regex-extracted from `js/hillpath.js`, so renaming or retyping one (e.g. `GRAVEL`, `STAIR_TREAD`)
+regex-extracted from `js/scenes/hillpath.js`, so renaming or retyping one (e.g. `GRAVEL`, `STAIR_TREAD`)
 fails the test loudly. If you restructure the mirrored *functions* (`shelf`, `keepOut`, `sideOfPath`…),
 update this file too — until then it can silently drift from the scene.
 
@@ -39,7 +40,7 @@ in `tests/out/`, result in `tests/out/town-smoke-result.json`), plus two town-sp
 
 - **scene reuse** — leaves to THE OLD FOREST and back, so a disposed/rebuilt scene would show up
   as a blank frame on the return
-- **lamps-on-sidewalks** — builds a fresh `TownScene` in-page (real `import` of `js/town.js`),
+- **lamps-on-sidewalks** — builds a fresh `TownScene` in-page (real `import` of `js/scenes/town.js`),
   traverses every streetlight pole mesh and asserts each stands on a sidewalk strip, never in a
   carriageway. This guards the intersection bug where avenue lamps placed at `z = 0` landed
   mid-road, because the avenue sidewalk is interrupted where cross streets meet.

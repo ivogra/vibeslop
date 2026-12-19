@@ -2,11 +2,11 @@
 // The player spawns at the south gate facing a shovel stuck in the earth;
 // pressing E swings it into a fresh grave (hole, dirt mound, wooden stake).
 import * as THREE from 'three';
-import { BaseScene } from './scene.js';
-import { smooth } from './mathx.js';
-import { makeMoon, makeSky, setupMoonlight, setupAtmosphere, NIGHT_SKY } from './environment.js';
-import { makeFireflies, makeTerrain } from './worldgen.js';
-import { circleCollide } from './collide.js';
+import { BaseScene } from './base.js';
+import { smooth } from '../utils/mathx.js';
+import { makeMoon, makeSky, setupMoonlight, setupAtmosphere, NIGHT_SKY } from '../world/environment.js';
+import { makeFireflies, makeTerrain } from '../world/worldgen.js';
+import { circleCollide } from '../utils/collide.js';
 
 function groundH(x, z) {
   return Math.sin(x * 0.045 + 0.8) * Math.cos(z * 0.04 + 2.1) * 0.65

@@ -1,8 +1,8 @@
 // Forest scene implementation
 import * as THREE from 'three';
-import { BaseScene } from './scene.js';
-import { makeMoon, makeSky, setupMoonlight, setupAtmosphere, NIGHT_SKY } from './environment.js';
-import { makePines, makeMeadowFireflies, makeTerrain, makeRocks } from './worldgen.js';
+import { BaseScene } from './base.js';
+import { makeMoon, makeSky, setupMoonlight, setupAtmosphere, NIGHT_SKY } from '../world/environment.js';
+import { makePines, makeMeadowFireflies, makeTerrain, makeRocks } from '../world/worldgen.js';
 
 export class ForestScene extends BaseScene {
   constructor() {

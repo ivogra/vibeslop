@@ -12,25 +12,29 @@
 /                       # Project root
 ├── index.html          # Main entry point with import map
 ├── js/                 # JavaScript modules
+│   ├── main.js         # Main game coordination module (entry point)
 │   ├── core.js         # Core game systems and state management
-│   ├── scene.js        # Base scene class for extensibility
-│   ├── forest.js       # Forest scene implementation
-│   ├── town.js         # Town scene implementation
-│   ├── hills.js        # Hills scene implementation
-│   ├── hillpath.js     # THE RIDGEWAY scene implementation
-│   ├── graveyard.js    # THE HOLLOW GRAVEYARD scene implementation (digging with E)
-│   ├── buildings.js    # Shared prop builders (stone hut, bread oven)
-│   ├── music.js        # Strudel-powered music engine + per-scene profiles
-│   ├── mathx.js        # Tiny math helpers (clamp01, smooth)
-│   ├── textures.js     # Canvas texture factory + glow sprites
-│   ├── environment.js  # Night sky rig: NIGHT_SKY colour, fog, starfield, moon, moonlight
-│   ├── worldgen.js     # Static scenery builders (terrain, rocks, pines, fireflies)
-│   ├── collide.js      # Runtime collision push-outs (circle + AABB)
-│   └── main.js         # Main game coordination module
+│   ├── scenes/         # Scene implementations + shared base class
+│   │   ├── base.js     # BaseScene class for extensibility
+│   │   ├── forest.js   # Forest scene implementation
+│   │   ├── town.js     # Town scene implementation
+│   │   ├── hills.js    # Hills scene implementation
+│   │   ├── hillpath.js # THE RIDGEWAY scene implementation
+│   │   └── graveyard.js # THE HOLLOW GRAVEYARD scene implementation (digging with E)
+│   ├── world/          # Shared 3D content builders used by the scenes
+│   │   ├── environment.js  # Night sky rig: NIGHT_SKY colour, fog, starfield, moon, moonlight
+│   │   ├── worldgen.js     # Static scenery builders (terrain, rocks, pines, fireflies)
+│   │   ├── buildings.js    # Shared prop builders (stone hut, bread oven)
+│   │   └── textures.js     # Canvas texture factory + glow sprites
+│   ├── audio/
+│   │   └── music.js    # Strudel-powered music engine + per-scene profiles
+│   └── utils/
+│       ├── mathx.js    # Tiny math helpers (clamp01, smooth)
+│       └── collide.js  # Runtime collision push-outs (circle + AABB)
 ├── tests/              # Automated tests (see tests/README.md)
 │   ├── run.mjs         # npm test — syntax check + deterministic hillpath layout checks
 │   ├── hillpath-layout.test.mjs
-│   └── smoke/          # npm run smoke — headless browser walkthrough
+│   └── smoke/          # npm run smoke / smoke:town — headless browser walkthroughs
 ├── AGENTS.md           # Development guidelines for AI agents
 └── package.json        # Dependencies and scripts
 ```
@@ -45,9 +49,9 @@ All modules use ES6 modules with proper Three.js imports:
 ## Key Development Practices
 
 ### Adding New Scenes
-1. Create a new scene class extending BaseScene
+1. Create a new scene file in `js/scenes/` extending `BaseScene` (from `js/scenes/base.js`)
 2. Implement `initScene()` method with scene-specific components
-3. Register scene in main.js scene manager
+3. Register scene in `js/main.js` scene manager
 4. Add scene selection event listeners
 
 ### Code Style
@@ -110,10 +114,10 @@ If modules fail to load:
 
 1. **Understand the Modular Pattern**: 
    - Each module has a single responsibility
-   - Follow the existing file structure
+   - Follow the existing file structure: scenes in `js/scenes/`, shared 3D builders in `js/world/`, music in `js/audio/`, small helpers in `js/utils/`
 
 2. **Respect the Architecture**:
-   - Add new scenes by extending BaseScene
+   - Add new scenes by extending BaseScene (`js/scenes/base.js`)
    - Use the scene manager for dynamic loading
    - Maintain consistent API interfaces
 
@@ -130,8 +134,8 @@ If modules fail to load:
 ## Example: Creating a New Scene
 
 ```javascript
-// Create new-scene.js
-import { BaseScene } from './scene.js';
+// Create js/scenes/new-scene.js
+import { BaseScene } from './base.js';
 
 export class NewScene extends BaseScene {
   constructor() {

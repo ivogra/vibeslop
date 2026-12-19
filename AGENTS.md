@@ -8,24 +8,28 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 
 ## Project Structure
 ```
-/index.html          # Main entry point with import map
+/index.html          # Main entry point with import map (loads ./js/main.js)
 /styles.css         # All UI styling (menu, HUD, overlays)
 /js/
-├── core.js         # Core game systems and state management
-├── scene.js        # Base scene class for extensibility
-├── forest.js       # Forest scene implementation
-├── town.js         # Town scene implementation
-├── hills.js        # Hills scene implementation
-├── hillpath.js     # Hillside path clearing scene implementation
-├── graveyard.js    # Graveyard scene implementation (interactive digging with E)
-├── buildings.js    # Prop builders shared by scenes (stone hut, bread oven — from hillpath)
-├── music.js        # Strudel-powered music engine + per-scene pattern profiles
-├── mathx.js        # Tiny math helpers (clamp01, smooth)
-├── textures.js     # Canvas texture factory + glow sprites
-├── environment.js  # Night sky rig: NIGHT_SKY colour, fog/background, starfield, moon+glow, moonlight lighting
-├── worldgen.js     # Static scenery builders: terrain, rocks, pines, shader fireflies
-├── collide.js      # Runtime collision push-outs (circle + AABB)
-└── main.js         # Main game coordination module
+├── main.js          # Main game coordination module (entry point)
+├── core.js          # Core game systems and state management
+├── scenes/          # One scene per file + the shared base class
+│   ├── base.js      # BaseScene class for extensibility
+│   ├── forest.js    # Forest scene implementation
+│   ├── town.js      # Town scene implementation
+│   ├── hills.js     # Hills scene implementation
+│   ├── hillpath.js  # Hillside path clearing scene implementation
+│   └── graveyard.js # Graveyard scene implementation (interactive digging with E)
+├── world/           # Shared 3D content builders used by the scenes
+│   ├── environment.js  # Night sky rig: NIGHT_SKY colour, fog/background, starfield, moon+glow, moonlight lighting
+│   ├── worldgen.js     # Static scenery builders: terrain, rocks, pines, shader fireflies
+│   ├── buildings.js    # Prop builders shared by scenes (stone hut, bread oven — from hillpath)
+│   └── textures.js     # Canvas texture factory + glow sprites
+├── audio/
+│   └── music.js     # Strudel-powered music engine + per-scene pattern profiles
+└── utils/
+    ├── mathx.js     # Tiny math helpers (clamp01, smooth)
+    └── collide.js   # Runtime collision push-outs (circle + AABB)
 /tests/
 ├── run.mjs                   # test runner → npm test
 ├── hillpath-layout.test.mjs  # deterministic THE RIDGEWAY geometry/walkability assertions
@@ -61,14 +65,14 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 
 ### Scene Lifecycle
 - All five scenes are constructed once in `SceneManager.init()` and stored in the persistent `scenes` Map. They are reused by the 30 s auto-switcher and by menu re-selection, so `enterScene()` never disposes the outgoing scene — `BaseScene` has no `dispose()`/`render()` hooks. Do not add disposal logic to scene switching or dispose a scene that will be shown again.
-- Shared scene scaffolding is split across focused modules (there is no `utils.js` any more): `js/environment.js` — `NIGHT_SKY` (the shared deep-navy sky/fog colour every scene uses so horizons read consistently), `setupAtmosphere(scene, fogHex = NIGHT_SKY, density)`, `makeSky(scene)` starfield, `makeMoon(scene, dir)` disc + glow sprites, and `setupMoonlight(scene, opts)` (hemisphere fill + shadow-casting directional rig, returns the moon direction). `js/worldgen.js` — static-scenery builders: `makeTerrain(scene, groundH, opts)` (displaced PlaneGeometry with optional per-vertex colour callback), `makeRocks`, `makePines(scene, positions, groundH, opts)` (positions may be `[x, z]` pairs or `{x, z}` objects), and the shader fireflies `makeFireflies(scene, { count, fill, ... })` / `makeMeadowFireflies(scene, count)` — `fill(i, pos, phases, speeds)` returns `false` to reject a sample; geometry is sized to only placed points. Runtime collision push-outs live in `js/collide.js`: `circleCollide(p, colliders, margin=0.35)` / `boxCollide(p, b)`. Tiny math helpers (`clamp01`, `smooth`) are in `js/mathx.js`; canvas textures/glow sprites in `js/textures.js`. Prop builders for recurring structures live in `js/buildings.js`: `buildHut(scene, cfg)` (plank walls with door/window openings, shield sign, thatched roof) and `buildOven(scene, cfg)` (stone bread oven), currently used by THE RIDGEWAY.
+- Shared scene scaffolding is split across focused modules in `js/world/`, `js/utils/` and `js/audio/`: `js/world/environment.js` — `NIGHT_SKY` (the shared deep-navy sky/fog colour every scene uses so horizons read consistently), `setupAtmosphere(scene, fogHex = NIGHT_SKY, density)`, `makeSky(scene)` starfield, `makeMoon(scene, dir)` disc + glow sprites, and `setupMoonlight(scene, opts)` (hemisphere fill + shadow-casting directional rig, returns the moon direction). `js/world/worldgen.js` — static-scenery builders: `makeTerrain(scene, groundH, opts)` (displaced PlaneGeometry with optional per-vertex colour callback), `makeRocks`, `makePines(scene, positions, groundH, opts)` (positions may be `[x, z]` pairs or `{x, z}` objects), and the shader fireflies `makeFireflies(scene, { count, fill, ... })` / `makeMeadowFireflies(scene, count)` — `fill(i, pos, phases, speeds)` returns `false` to reject a sample; geometry is sized to only placed points. Runtime collision push-outs live in `js/utils/collide.js`: `circleCollide(p, colliders, margin=0.35)` / `boxCollide(p, b)`. Tiny math helpers (`clamp01`, `smooth`) are in `js/utils/mathx.js`; canvas textures/glow sprites in `js/world/textures.js`. Prop builders for recurring structures live in `js/world/buildings.js`: `buildHut(scene, cfg)` (plank walls with door/window openings, shield sign, thatched roof) and `buildOven(scene, cfg)` (stone bread oven), currently used by THE RIDGEWAY.
 
 ### THE RIDGEWAY (`hillpath`) Scene Layout
 A winding path climbs from the meadow to stone stairs that rise beside a hill hut, ending in a gravel clearing ringed by forest.
 - **Terrain is one continuous height field** (`groundH` = natural base + undulation + detail noise + building pad + a walkable "shelf"): stepped stair treads and the clearing plateau are embedded directly into the mesh, so no floating stairs or props — every rise ≤ 0.216 m is auto-climbed by the movement snap in `main.js`.
 - **Stair axis** (`ry = -0.6435`, direction vector `d`): aligned with the hill's natural grade; the hut sits on the right-hand (`nr`) side at offset 10 m, the gravel clearing centre along the axis beyond the stair head.
 - **Sides matter**: signed lateral offset from the main path — positive = open meadow (left), negative = building/forest side. The flank forest rectangle and shrub patch live only on the negative side; the left slope stays grassy with fireflies.
-- **Stone Oven**: an outdoor bread oven built entirely of stone sits at the far end of the gravel clearing, on the side facing the moon (opposite the stairs). Centre is `G + d*(rEdge - OV_OFF)` along the stair axis (`OV_OFF` a lockable constant in `hillpath.js`), arched mouth opening back toward the plaza, tapering stone chimney on its nr flank, glowing ember bed inside — and it is added to the scene's solid colliders so players can't walk through it.
+- **Stone Oven**: an outdoor bread oven built entirely of stone sits at the far end of the gravel clearing, on the side facing the moon (opposite the stairs). Centre is `G + d*(rEdge - OV_OFF)` along the stair axis (`OV_OFF` a lockable constant in `js/scenes/hillpath.js`), arched mouth opening back toward the plaza, tapering stone chimney on its nr flank, glowing ember bed inside — and it is added to the scene's solid colliders so players can't walk through it.
 - **Lockable constants** in `initScene()`: tread 0.45 m × 16 steps, clearing ellipse 9 × 6.5 m, hut footprint 8 × 5 m — keep-outs (`keepOut`) protect path/stair corridor, clearing interior and building pad from trees and shrubs.
 - **Gravel disc and dirt border** are terrain-conforming fans sampled from `groundH` (never float over the ramp at the clearing rim); gravel texture uses planar UVs so it tiles across the whole footprint.
 
@@ -77,7 +81,7 @@ A fenced burial ground under a full moon: weathered headstones, flat mounds and 
 - **Digging**: `E` (via the `onPress(code)` hook) swings the shovel into the next free grave slot — a 7 × 8 grid (`X_COLS`, rows from `z = -4` south to `z = -32`) scanned nearest-to-first. Each dig bursts thrown-up dirt clods (`burstClods`), grows a fresh mound and drives a wooden stake, then shows narration (`showInteractionText`). Cooldown ≈ 0.7 s between graves; once all slots are used the scene reports it's full.
 - **Per-visit reset**: `onEnter()` removes freshly dug graves (they don't linger across visits) and frees their slots/colliders; the weathered headstones and mounds placed at boot are permanent. Old vs. fresh slots are distinguished by `type` being `null` for diggable ones.
 - **Props**: fence pickets/rails split around the gate gap, flickering lantern post near the gate, four dead trees inside (plus two unreachable outside silhouettes), wisp fireflies over the grounds. The terrain is a gentle undulating height field with a terrain-conforming dirt patch at the gate; collision clamps to the fence plus circle push-outs for headstones/trees/shovel/lantern.
-- **Music**: `PROFILES.graveyard` in `music.js` — cold Dm drone, heartbeat bass pulse, and two "piano" layers synthesised with `s("user")` + inharmonic `.partials()` (hammer-struck string approximation): sparse minor-second clusters (D-Eb, G-Bb) low down, tritone stacks high up, all stretched with `/2` and drowned in delay like notes falling into open graves. Plus crackle and wind. No samples.
+- **Music**: `PROFILES.graveyard` in `js/audio/music.js` — cold Dm drone, heartbeat bass pulse, and two "piano" layers synthesised with `s("user")` + inharmonic `.partials()` (hammer-struck string approximation): sparse minor-second clusters (D-Eb, G-Bb) low down, tritone stacks high up, all stretched with `/2` and drowned in delay like notes falling into open graves. Plus crackle and wind. No samples.
 
 ### THE QUIET TOWN (`town`) Scene
 A moonlit neon grid — the town's contrast piece against the natural landscapes: three north–south avenues (x = -56, 0, +56) crossed by three east–west streets (z = -96, 0, +96), a central plaza with the fountain, and a fenced park in the south-west corner.
@@ -86,7 +90,7 @@ A moonlit neon grid — the town's contrast piece against the natural landscapes
 - **Flicker**: `flickers[]` registry — entries (sign materials, glow sprites, their point lights) dim/brown-out on layered sine cycles in the scene tick; capped at 26 entries.
 - **Light budget**: warm sodium streetlights with real `PointLight`s only on the main avenue; side avenues reuse the same lamp look with emissive heads + glow sprites (no lights). Lamp loops skip the plaza and any cross-street intersection (`EW_ROADS.some(...)` guard) so a pole never stands in a carriageway — the avenue sidewalk is interrupted at intersections, so a lamp placed at `z = 0` would land mid-road. Facade window textures double as `emissiveMap`s so lit rooms glow without extra lights. Sign point lights are capped (`signLights`).
 - **Collision**: building + fence AABBs in one list (`boxCollide`), billboard legs as circle colliders (`circleCollide`), fountain push-out, plus world-bounds clamps.
-- **Music**: `PROFILES.town` in `music.js`, unchanged.
+- **Music**: `PROFILES.town` in `js/audio/music.js`, unchanged.
 
 ### Three.js Integration
 - All modules properly import Three.js
@@ -103,10 +107,10 @@ A moonlit neon grid — the town's contrast piece against the natural landscapes
 
 ## How to Add New Scenes
 
-1. Create a new scene class that extends `BaseScene`
+1. Create a new scene file in `js/scenes/` with a class that extends `BaseScene` (from `js/scenes/base.js`)
 2. Implement the required methods:
    - `initScene()` - Initialize scene-specific components
-   - `getMusicProfile()` - Return a `{ name, code }` Strudel profile (see `PROFILES` in `music.js`)
+   - `getMusicProfile()` - Return a `{ name, code }` Strudel profile (see `PROFILES` in `js/audio/music.js`)
 3. Add the scene to the scene manager in `main.js`
 4. Add scene selection event listeners (if applicable for the menu)
 
@@ -129,7 +133,7 @@ A moonlit neon grid — the town's contrast piece against the natural landscapes
 - Scene rendering
 - Physics simulation
 
-### Music System (`music.js`)
+### Music System (`js/audio/music.js`)
 - **`PROFILES`**: Map of scene key → `{ name, code }`. Each `code` string is a complete Strudel snippet starting with `setcpm(...)` and containing a `stack(...)` of pattern layers.
 - **`musicEngine` singleton** (exported): same API as before — `start()`, `transitionTo(profile)`, `stop()`. `main.js` calls these on scene entry/exit; no changes were needed there.
 - `BaseScene.getMusicProfile()` defaults to `PROFILES[this.key] || null`; a scene only overrides it when its key doesn't match the profile or it needs tuning.
@@ -148,19 +152,19 @@ A moonlit neon grid — the town's contrast piece against the natural landscapes
 3. **Performance**: Minimize object creation in animation loops
 4. **Error Handling**: Wrap async operations in try/catch blocks where appropriate
 5. **State Management**: Use `gameState` for global state that needs to be shared
-6. **Music Patterns**: Keep Strudel profiles in `PROFILES` (music.js), referenced from each scene's `getMusicProfile()` — scenes never build patterns themselves
+6. **Music Patterns**: Keep Strudel profiles in `PROFILES` (js/audio/music.js), referenced from each scene's `getMusicProfile()` — scenes never build patterns themselves
 
 ## External Dependencies (CDN, no build step)
 
 | Dependency | Source | Loaded | License |
 |---|---|---|---|
 | three.js 0.160.0 | unpkg.com (importmap in index.html) | Page load | MIT |
-| @strudel/web 1.0.3 | unpkg.com (injected by music.js) | First "Begin the walk" click | AGPL-3.0 |
+| @strudel/web 1.0.3 | unpkg.com (injected by js/audio/music.js) | First "Begin the walk" click | AGPL-3.0 |
 | Dirt-Samples `gtr/0001_cleanC.wav` | raw.githubusercontent.com (tidalcycles/dirt-samples) | Hills profile, first use | No LICENSE file — verify before distributing |
 
 - The project has **no bundler/build step** — everything runs as native ES modules.
 - An **internet connection is required** at runtime.
-- Strudel's version is **pinned** in `music.js` (`STRUDEL_SRC`) because the game relies on internal details (private scheduler, `Cyclist` prototype) via the tempo shim. If upgrading the Strudel version, re-verify `installTempoShim()` and the `evaluate()` behavior.
+- Strudel's version is **pinned** in `js/audio/music.js` (`STRUDEL_SRC`) because the game relies on internal details (private scheduler, `Cyclist` prototype) via the tempo shim. If upgrading the Strudel version, re-verify `installTempoShim()` and the `evaluate()` behavior.
 - **AGPL-3.0 obligation**: distributing this game publicly requires releasing the whole application under an AGPL-compatible license (Strudel's terms).
 
 ## Running the Project
@@ -190,7 +194,7 @@ npm run smoke:town  # optional, heavy: THE QUIET TOWN walkthrough + in-page lamp
 
 - `npm test` is fast, dependency-free and reproducible. It asserts the hillpath scene is walkable
   (stair rises ≤ the movement snap), terrain-consistent, and that forest/fireflies/shrubs stay inside
-  their side rules. Layout constants are read from `js/hillpath.js` via regex, so retyping one fails
+  their side rules. Layout constants are read from `js/scenes/hillpath.js` via regex, so retyping one fails
   the test loudly; if you restructure the scene's mirrored math (`shelf`, `keepOut`, `sideOfPath`…),
   update `tests/hillpath-layout.test.mjs` too.
 - `npm run smoke` needs a running server (`npm run dev`) plus Playwright (already a devDependency)
@@ -226,7 +230,7 @@ npm run smoke:town  # optional, heavy: THE QUIET TOWN walkthrough + in-page lamp
 ## File Organization Rules
 
 1. All Three.js imports must use the standard importmap
-2. Scene classes should be in `js/` directory
-3. Core modules should be in `js/` directory
-4. Main coordination logic in `main.js`
+2. Scene classes live in `js/scenes/` — one file per scene, extending `BaseScene` from `js/scenes/base.js`
+3. Shared content builders live in `js/world/`, the music engine in `js/audio/`, small helpers in `js/utils/`; core and entry modules stay at the top of `js/`
+4. Main coordination logic in `js/main.js`
 5. All modules should export their functionality clearly
