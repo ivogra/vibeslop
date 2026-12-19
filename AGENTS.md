@@ -43,6 +43,7 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
     └── png-stats.mjs         # dependency-free screenshot decoder + frame stats
 /.github/workflows/
 └── tests.yml                 # CI pipeline: npm test + smoke walkthroughs on every push
+/.nvmrc                       # pinned Node version — local `nvm use` and CI both read this
 ```
 
 ## Key Features
@@ -217,7 +218,7 @@ npm run smoke:town  # optional, heavy: THE QUIET TOWN walkthrough + in-page lamp
   the camera to seat height (`seatY + eye`) and back.
 - Details: `tests/README.md`.
 
-**Continuous Integration** — `.github/workflows/tests.yml` runs on every push (plus on demand via the Actions tab) as two independent jobs. `test` runs `npm test` with no install step (every test import is a Node built-in). `smoke` runs the Playwright walkthroughs end to end: `npm ci`, `npx playwright install --with-deps chromium`, a temporary `http-server` on port 8000 (the walkthroughs' default), then `npm run smoke` + `npm run smoke:town`, uploading `tests/out/` (screenshots + JSON results) as an artifact on failure. Workflow-level concurrency (a newer push cancels an in-progress run), the read-only token and per-job timeouts apply to both jobs. Because CI runners have no GPU, the smoke scripts launch Chromium with `--enable-unsafe-swiftshader` (software WebGL) whenever `CI` is set — GitHub Actions sets that automatically; local runs are unaffected. To extend: a new smoke walkthrough is one `npm run smoke:<scene>` line in the smoke job; a new deterministic check belongs in `tests/run.mjs` (no workflow change); a new test category is a new job. Per the agent instructions above, the workflow has no automated tests of its own; a YAML syntax check is sufficient when editing it.
+**Continuous Integration** — `.github/workflows/tests.yml` runs on every push (plus on demand via the Actions tab) as two independent jobs. `test` runs `npm test` with no install step (every test import is a Node built-in). `smoke` runs the Playwright walkthroughs end to end: `npm ci`, `npx playwright install --with-deps chromium`, a temporary `http-server` on port 8000 (the walkthroughs' default), then `npm run smoke` + `npm run smoke:town`, uploading `tests/out/` (screenshots + JSON results) as an artifact on failure. Workflow-level concurrency (a newer push cancels an in-progress run), the read-only token and per-job timeouts apply to both jobs. Both jobs install Node via `node-version-file: .nvmrc`, so CI runs exactly the version pinned in `/.nvmrc` — the same file `nvm use` reads locally. When upgrading Node, bump `.nvmrc`; it is the single source of truth for the CI/local version match. Because CI runners have no GPU, the smoke scripts launch Chromium with `--enable-unsafe-swiftshader` (software WebGL) whenever `CI` is set — GitHub Actions sets that automatically; local runs are unaffected. To extend: a new smoke walkthrough is one `npm run smoke:<scene>` line in the smoke job; a new deterministic check belongs in `tests/run.mjs` (no workflow change); a new test category is a new job. Per the agent instructions above, the workflow has no automated tests of its own; a YAML syntax check is sufficient when editing it.
 
 ## Extending the Project
 

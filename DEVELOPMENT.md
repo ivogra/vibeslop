@@ -68,6 +68,9 @@ All modules use ES6 modules with proper Three.js imports:
 ## Environment Setup
 
 ### For Development
+
+Node is pinned in `.nvmrc` — run `nvm use` after cloning so your local version matches CI, which installs Node from that same file (`node-version-file`).
+
 ```bash
 # Install dependencies
 npm install
