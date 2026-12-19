@@ -15,10 +15,14 @@ Runs `tests/run.mjs`:
      only on the building/forest side, the clearing ring leaves an opening facing the stairs,
      fireflies/shrubs fit inside keep-outs, the main path meets the stair axis, the stone oven sits
      on the flat far end of the clearing.
-   - `forest-layout.test.mjs` (THE OLD FOREST): the lake basin actually holds water (bed below the
-     water surface, ≥80% of the water disc submerged), the player push-out ring contains the whole
-     water surface (the lake can't be waded), the 170-pine ring avoids the lake and the spawn
-     clearing, log/stump/spawn stand on dry land inside the world clamp, the meadow is walkable.
+   - `forest-layout.test.mjs` (THE OLD FOREST): the lake zone owns the height field — the bed is
+     below the water surface, the water disc's rim (r = 15.75 m) is buried in terrain on every
+     side (the old additive-dip bug let the disc float), a waterline exists inside the disc in all
+     144 sampled directions and sits at ≈ the lake radius, the shore bank stands above the
+     waterline, the ownership-mask and bowl lines are regex-pinned so the mirrored math can't
+     drift from the scene body; the player push-out ring contains the whole water surface (the
+     lake can't be waded), the 170-pine ring avoids the lake and the spawn clearing, log/stump/
+     spawn stand on dry land inside the world clamp, the meadow and the shore ring are walkable.
    - `hills-layout.test.mjs` (THE STEEP HILL): the farmhouse foundation matches its sampled
      footprint, the door mesh sits on the collision-box face and the interact point is on the
      visible door, the door hint is reachable from the door face but hidden at spawn, the summit
@@ -54,6 +58,9 @@ switches to THE RIDGEWAY with key `4`, and walks toward the stairs while capturi
 `tests/out/` (gitignored). Pass criteria:
 
 - every frame renders (not blank/black)
+- `enterScene()` applied the scene's authored spawn yaw to the camera (`spawn-facing-applied` —
+  PointerLockControls owns `camera.rotation`, so without that sync every scene would spawn facing
+  wherever the camera happened to point last)
 - the camera actually moved during the walk (peak frame-to-frame luma delta > 2)
 - the render loop is still alive at the end (idle animation keeps frames changing, delta > 0.02)
 - no page/console errors

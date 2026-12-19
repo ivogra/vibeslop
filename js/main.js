@@ -198,6 +198,11 @@ export class SceneManager {
     }
 
     gameState.camera.rotation.order = 'YXZ';
+    // Apply the scene's authored spawn facing to the camera. PointerLockControls owns
+    // camera.rotation (it re-reads camera.quaternion on every mousemove), and the tick
+    // derives player.yaw from the camera — so without this, scene.yaw never reaches the
+    // player and every scene spawns facing wherever the camera happened to point.
+    gameState.camera.rotation.set(0, scene.yaw, 0);
     gameState.camera.position.copy(gameState.player.pos);
     
     gameState.crosshair.style.display = 'block';

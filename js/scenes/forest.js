@@ -20,15 +20,24 @@ export class ForestScene extends BaseScene {
     // --- terrain ---
     const lakeC = new THREE.Vector2(0, 44);
     const lakeR = 13;
+    const WATER_Y = -0.4;   // water surface height (the lake shader disc sits here)
+    const LAKE_BED = -2.2;  // lake bed — below the waterline
+    const LAKE_BANK = 0.5;  // shore ring — above the waterline on every side, but low
+                            // enough that the water stays visible from the mid-ground rise
     const sm = (x, a, b) => THREE.MathUtils.smoothstep(x, a, b);
     function groundH(wx, wz) {
-      let h = Math.sin(wx * 0.12) * Math.cos(wz * 0.10) * 1.5 + 
-              Math.sin(wx * 0.05 + wz * 0.07) * 1.0 + 
+      let u = Math.sin(wx * 0.12) * Math.cos(wz * 0.10) * 1.5 +
+              Math.sin(wx * 0.05 + wz * 0.07) * 1.0 +
               Math.sin(wx * 0.31) * Math.sin(wz * 0.27) * 0.3;
-      h *= sm(Math.hypot(wx, wz), 6, 26);
+      u *= sm(Math.hypot(wx, wz), 6, 26);
       const dL = Math.hypot(wx - lakeC.x, wz - lakeC.y);
-      h += -2.6 * (1 - sm(dL, 9, 18));
-      return h;
+      // The lake zone owns the height field: within 16 m of the lake centre the terrain is purely
+      // the lake profile (flat bed rising to a bank above the waterline), blending back to natural
+      // ground by 28 m. The old additive dip let the ±2.8 m undulation cancel it near the shore,
+      // so the flat water disc floated over dry land on the low sides.
+      const m = 1 - sm(dL, 16, 28);
+      const bowlH = THREE.MathUtils.lerp(LAKE_BED, LAKE_BANK, sm(dL, 9, 16));
+      return THREE.MathUtils.lerp(u, bowlH, m);
     }
     makeTerrain(scene, groundH);
 
@@ -117,7 +126,7 @@ export class ForestScene extends BaseScene {
       `
     });
     const water = new THREE.Mesh(wGeo, wMat);
-    water.position.set(lakeC.x, -0.4, lakeC.y);
+    water.position.set(lakeC.x, WATER_Y, lakeC.y);
     scene.add(water);
 
     // --- fireflies (shader points) ---

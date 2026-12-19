@@ -1,7 +1,8 @@
 // Headless-browser walkthrough of THE RIDGEWAY: opens the game, starts it (real user gesture so
 // Strudel audio can initialise), switches to the hillpath scene with key "4", walks toward the
 // stairs while taking screenshots. Every frame is pixel-checked (not blank/black), the camera must
-// actually move during the walk, and the render loop must still be alive at the end. Any page or
+// actually move during the walk, and the render loop must still be alive at the end. The scene's
+// authored spawn yaw must be applied to the camera on entry (spawn-facing check). Any page or
 // console error fails the run; a JSON summary lands in tests/out/smoke-result.json.
 // Note: holding W blindly can stall against a tree or map edge — that is normal gameplay, so the
 // pass criteria are "moved at least once" + "still animating" (a real player steers with the mouse).
@@ -58,6 +59,23 @@ check('game-starts', started, started ? '"Begin the walk" click registered' : 's
 
 await page.keyboard.press('4');                  // switch to THE RIDGEWAY
 await page.waitForTimeout(4000);                 // fade-in + first frames after CDN imports
+
+// Spawn-facing regression: enterScene must apply the scene's authored yaw to the camera.
+// PointerLockControls owns camera.rotation (it re-reads camera.quaternion on mousemove) and
+// the tick derives player.yaw from the camera, so without that sync every scene would spawn
+// facing wherever the camera happened to point last — the authored spawn facing (e.g. the
+// graveyard's "face the shovel") would never reach the player.
+const facing = await page.evaluate(async () => {
+  const { gameState } = await import('/js/core.js');
+  const { HillPathScene } = await import('/js/scenes/hillpath.js');
+  const fresh = new HillPathScene().initScene();
+  const cam = gameState.camera.rotation.y;
+  let d = Math.abs(cam - fresh.yaw) % (Math.PI * 2);
+  if (d > Math.PI) d = Math.PI * 2 - d;
+  return { cam, yaw: fresh.yaw, diff: d };
+});
+check('spawn-facing-applied', facing.diff < 1e-6,
+  `camera yaw ${facing.cam.toFixed(4)} matches THE RIDGEWAY's authored spawn yaw ${facing.yaw.toFixed(4)} (diff ${facing.diff.toExponential(1)})`);
 
 const shots = [];
 const snap = async (name) => {

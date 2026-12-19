@@ -78,6 +78,7 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 
 ### Scene Lifecycle
 - All five scenes are constructed once in `SceneManager.init()` and stored in the persistent `scenes` Map. They are reused by the 30 s auto-switcher and by menu re-selection, so `enterScene()` never disposes the outgoing scene — `BaseScene` has no `dispose()`/`render()` hooks. Do not add disposal logic to scene switching or dispose a scene that will be shown again.
+- **Spawn facing**: `enterScene()` applies the scene's authored `yaw` to the camera (`camera.rotation.set(0, scene.yaw, 0)`) as well as to `player.yaw`. This is load-bearing: `PointerLockControls` owns `camera.rotation` (it re-reads `camera.quaternion` on every mousemove) and the tick derives `player.yaw` from the camera, so without that sync every scene would spawn facing wherever the camera happened to point last — the authored facing (forest "face the lake", graveyard "face the shovel") would never reach the player. The ridgeway smoke asserts it (`spawn-facing-applied`).
 - Shared scene scaffolding is split across focused modules in `js/world/`, `js/utils/` and `js/audio/`: `js/world/environment.js` — `NIGHT_SKY` (the shared deep-navy sky/fog colour every scene uses so horizons read consistently), `setupAtmosphere(scene, fogHex = NIGHT_SKY, density)`, `makeSky(scene)` starfield, `makeMoon(scene, dir)` disc + glow sprites, and `setupMoonlight(scene, opts)` (hemisphere fill + shadow-casting directional rig, returns the moon direction). `js/world/worldgen.js` — static-scenery builders: `makeTerrain(scene, groundH, opts)` (displaced PlaneGeometry with optional per-vertex colour callback), `makeRocks`, `makePines(scene, positions, groundH, opts)` (positions may be `[x, z]` pairs or `{x, z}` objects), and the shader fireflies `makeFireflies(scene, { count, fill, ... })` / `makeMeadowFireflies(scene, count)` — `fill(i, pos, phases, speeds)` returns `false` to reject a sample; geometry is sized to only placed points. Runtime collision push-outs live in `js/utils/collide.js`: `circleCollide(p, colliders, margin=0.35)` / `boxCollide(p, b)`. Tiny math helpers (`clamp01`, `smooth`) are in `js/utils/mathx.js`; canvas textures/glow sprites in `js/world/textures.js`. Prop builders for recurring structures live in `js/world/buildings.js`: `buildHut(scene, cfg)` (plank walls with door/window openings, shield sign, thatched roof) and `buildOven(scene, cfg)` (stone bread oven), currently used by THE RIDGEWAY.
 
 ### THE RIDGEWAY (`hillpath`) Scene Layout
@@ -88,6 +89,14 @@ A winding path climbs from the meadow to stone stairs that rise beside a hill hu
 - **Stone Oven**: an outdoor bread oven built entirely of stone sits at the far end of the gravel clearing, on the side facing the moon (opposite the stairs). Centre is `G + d*(rEdge - OV_OFF)` along the stair axis (`OV_OFF` a lockable constant in `js/scenes/hillpath.js`), arched mouth opening back toward the plaza, tapering stone chimney on its nr flank, glowing ember bed inside — and it is added to the scene's solid colliders so players can't walk through it.
 - **Lockable constants** in `initScene()`: tread 0.45 m × 16 steps, clearing ellipse 9 × 6.5 m, hut footprint 8 × 5 m — keep-outs (`keepOut`) protect path/stair corridor, clearing interior and building pad from trees and shrubs.
 - **Gravel disc and dirt border** are terrain-conforming fans sampled from `groundH` (never float over the ramp at the clearing rim); gravel texture uses planar UVs so it tiles across the whole footprint.
+
+### THE OLD FOREST (`forest`) Scene Layout
+A dark pine forest around a spawn clearing with a lake to the north (`lakeC = (0, 44)`, `lakeR = 13`, player push-out ring 16.5 m) — the lake is the scene's landmark.
+- **The lake zone owns the height field**: inside dL ≤ 16 m the terrain is purely the lake profile (bed → bank); it blends back to the natural undulation by 28 m (`const m = 1 - sm(dL, 16, 28); const bowlH = THREE.MathUtils.lerp(LAKE_BED, LAKE_BANK, sm(dL, 9, 16)); return THREE.MathUtils.lerp(u, bowlH, m);`). Constants: `WATER_Y = -0.4`, `LAKE_BED = -2.2`, `LAKE_BANK = 0.5`.
+- **Why the ownership mask is load-bearing** (the floating-water regression): the old `groundH` *added* a fixed dip (`-2.6 * (1 - sm(dL, 9, 18))`) on top of ±2.8 m undulation — near the shore the undulation cancelled the dip, so the flat water disc (r = 15.75 m) had its rim above terrain on the low sides and visibly floated. The mirrored test math can't see scene-body edits, so `tests/forest-layout.test.mjs` regex-pins the ownership-mask line and the bowl line: deleting or retyping either fails the suite loudly.
+- **Bank height is tuned, not maximal**: `LAKE_BANK = 0.5` is high enough to read as a shoreline from the walkable ring but low enough that the water stays visible from the mid-ground undulation rise at z ≈ 16–18 (the vantage in the bug-report screenshot; a 0.9 m bank blocked it completely). From any point on the ring the lake is visible in every direction regardless.
+- **Test pins**: rim of the disc buried everywhere (lowest rim point ≥ waterline), a waterline inside the disc in all 144 sampled directions (`waterline-inside-disc`), the visible waterline ≈ `lakeR` (`waterline-at-lake-radius`), bank above water, meadow/bank gradient < 0.6. The old `water-covers-basin` check (≥80% of samples "submerged") was the blind spot — it counted floating directions as submerged — and was replaced.
+- **Spawn facing**: the scene author's `yaw` faces the lake; `enterScene()` applies it to the camera (see *Scene Lifecycle*), so the first thing players see is the water.
 
 ### THE STEEP HILL (`hills`) Scene Layout
 One steep conical hill rises from a flat plain: a farmhouse on the crest, a pine grove at the top, distant city lights and hills on the horizon.
@@ -215,8 +224,10 @@ npm run smoke:town  # optional, heavy: THE QUIET TOWN walkthrough + in-page lamp
 - `npm test` is fast, dependency-free and reproducible. It runs one deterministic suite per scene
   (`tests/<scene>-layout.test.mjs`, picked up automatically by `tests/run.mjs`): THE RIDGEWAY
   walkability (stair rises ≤ the movement snap, terrain-consistent, forest/fireflies/shrubs inside
-  their side rules), THE OLD FOREST (lake holds water, push-out ring contains the water surface,
-  tree ring avoids lake and clearing, props on dry land), THE STEEP HILL (farmhouse foundation,
+  their side rules), THE OLD FOREST (lake zone owns the height field — water-disc rim buried in
+  terrain on every side, a waterline inside the disc in all 144 directions, bank above water,
+  push-out ring contains the water surface, tree ring avoids lake and clearing, props on dry
+  land), THE STEEP HILL (farmhouse foundation,
   door mesh on the collision face + interact point on the visible door, hint reachability, summit
   grove fills its tree cap, terrain continuous across the hill radius — no skirt cliff, playable
   slope), THE HOLLOW GRAVEYARD (grave grid inside the fence with safe spacing, south→north dig
