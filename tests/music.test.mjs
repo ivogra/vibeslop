@@ -17,8 +17,8 @@ const check = (name, ok, detail) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${nam
 // --- extract each profile's code block (backtick template literal after `code:`) ---
 const codes = [...src.matchAll(/code: `([\s\S]*?)`\n\s*\}/g)].map(m => m[1]);
 const names = [...src.matchAll(/^  (\w+): \{$/gm)].map(m => m[1]);
-check('profile-count', codes.length === 5 && codes.length === names.length,
-  `5 profiles extracted (${names.join(', ')}) — one code block each`);
+check('profile-count', codes.length === 6 && codes.length === names.length,
+  `6 profiles extracted (${names.join(', ')}) — one code block each`);
 
 // strip line comments before counting brackets: prose comments contain parens of their own.
 // Quote-aware: `//` inside a string (the sample URLs) is not a comment start.
@@ -69,6 +69,13 @@ const gains = [...gy.matchAll(/\.gain\(([\d.]+)\)/g)].map(m => +m[1]);
 const gainSum = gains.reduce((a, b) => a + b, 0);
 check('graveyard-mix-audible', gains.length >= 8 && gainSum >= 0.8,
   `${gains.length} layers sum to ${gainSum.toFixed(3)} gain — the old 0.46 mix measured as near-silence in-game`);
+
+// --- the castle mix: the ruin's soundtrack stays all-synth and carries its motif ---
+const ca = codes[names.indexOf('castle')];
+check('castle-is-all-synth', !ca.includes('samples(') && !ca.includes('http'),
+  'the castle profile streams no samples — drone, drums, horn and noise only');
+check('castle-has-horn-call', ca.includes('~ a3 ~ ~ d4') && ca.includes('d1 ~ d1 ~ ~ f1 ~'),
+  'the motif is pinned: the lone horn call (a3→d4) and the war-drum pulse (d1 d1 f1) must survive edits');
 
 if (fails) { console.error(`\n${fails} check(s) failed — see tests/README.md`); process.exitCode = 1; }
 else console.log('\nall music profile checks passed');

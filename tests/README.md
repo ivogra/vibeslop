@@ -41,6 +41,19 @@ Runs `tests/run.mjs`:
      sidewalk strip, clear of crossings and the plaza disc — the fast twin of the smoke
      assertion), plaza benches/billboards sit between the fountain push-out and the rim, parked
      cars stay on carriageways, the park rejection rect covers the park ground.
+   - `castle-layout.test.mjs` (BURG DIESSENBERG): imports `js/world/castleterrain.js` directly —
+     the pure (three-free) module the scene mesh is built from, so there is no mirrored math to
+     drift — and asserts the walkable spine (`routeSamples`) is climbable end to end (walking
+     legs ≤ 45 % grade, the spiral cut-stair ≤ 150 %) and clear of every static collider, the
+     yard pad and the triangular plateau shelf are flat (< 0.05 m deviation, skipping the ramp
+     mouth and gate terrace that cut those rims on purpose), the Halsgraben notch is deep and
+     stops at the rock head, the spiral ramp is flush at foot and head and climbs monotonically,
+     the curtain-wall gate stays open and the wall never crosses the spiral corridor, the huts
+     lie on the shelf clear of the ramp, the spawn sits on the track facing the gate, the
+     trodden path stays a faint trace (`dirtWeight` capped at 0.4 — the old dirt ribbon read
+     as a brown landmass absent from the map and photos), and the deterministic forest keeps
+     the plateau, yard, huts, route corridor and the scree gully below the plateau tip clear
+     of pines.
 
 The suites mirror each scene's terrain/placement math and regex-extract the layout **constants**
 from the scene source, so renaming or retyping one (e.g. `GRAVEL`, `STAIR_TREAD`, `ROAD_W`) fails
@@ -90,6 +103,24 @@ The placement assertion runs in the browser layer rather than `npm test` on purp
 dependency-free layer never imports three-dependent scene modules (see above), and running
 `town.js` under Node would need `three` plus canvas stubs as test-only dependencies.
 
+## `npm run smoke:castle` — BURG DIESSENBERG route walkthrough
+
+Same harness as the ridgeway smoke (key `6`, screenshots `castle-*.png` in `tests/out/`, result in
+`tests/out/castle-smoke-result.json`). The walk follows the walkable spine exported by
+`js/world/castleterrain.js`: valley track → switchbacks → curtain-wall gate → spiral ramp →
+summit yard, then a scene-reuse check (leave to THE OLD FOREST and back). Two castle-specific
+traits:
+
+- **position-polled walk with steering** — the phases steer the camera toward each `routeSamples`
+  waypoint and poll `gameState.player.pos` instead of holding W for a fixed number of seconds:
+  headless SwiftShader renders at a few fps, so fixed-time holds under-walk by half, and blind W
+  cannot follow the switchbacks. `route-walked-end-to-end` asserts the player actually reached
+  the route end (the stump door); `plateau-crossed` and `climbed-to-pad` pin the gate and the
+  spiral.
+- **dark frames as the scenery guard** — the per-frame luma checks fail if anything lands on the
+  walking line. The scene boulder scatter and forest reject samples near the route; this smoke is
+  what catches a regression if that guard is ever removed.
+
 Requirements:
 - a local server serving the repo on port 8000 — `npm run dev` (pass `--port=NNN` to override)
 - Playwright is already a devDependency here (`npm i` if missing); make sure its Chromium is installed:
@@ -106,9 +137,10 @@ Screenshots, `smoke-result.json` and anything else generated live in `tests/out/
 
 ## Continuous integration
 
-`.github/workflows/tests.yml` runs on every push as two jobs: `test` runs `npm test` as-is, and
-`smoke` installs dependencies + Chromium via Playwright, serves the repo on port 8000 and runs both
-walkthroughs. CI runners have no GPU, so when `CI` is set the smoke scripts launch Chromium with
+`.github/workflows/cicd.yml` runs on every push as two jobs: `test` runs `npm test` as-is, and
+`smoke` installs dependencies + Chromium via Playwright, serves the repo on port 8000 and runs all
+three walkthroughs (`smoke`, `smoke:town`, `smoke:castle`). CI runners have no GPU, so when `CI` is
+set the smoke scripts launch Chromium with
 `--enable-unsafe-swiftshader` (software WebGL) — local runs are unaffected. Screenshots and JSON
 results from a CI run are uploaded as an artifact when a walkthrough fails. The workflow itself has
 no automated tests (see `AGENTS.md`); a YAML syntax check is enough when editing it.

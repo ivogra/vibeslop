@@ -254,6 +254,60 @@ stack(
     .gain(0.02)
 )
 `
+  },
+  castle: {
+    name: 'Burg Diessenberg',
+    // The ruin's soundtrack: a cold Dm drone sinking under the rock, a war-drum
+    // pulse like a besieging army far below, and one lone horn call lost in the
+    // reverb of the valley. All-synth, no samples.
+    code: `
+setcpm(17)
+stack(
+  // cold drone under the keep — Dm sinking into Bb
+  note("[d2 f3 a3] ~ [bb1 d2 f2]")
+    .s("triangle")
+    .fm(0.4).fmh(3)
+    .attack(1.4).decay(1).sustain(0.6).release(4)
+    .lpf(sine.range(320, 640).slow(5))
+    .gain(0.09)
+    .room(0.9),
+  // sub bed beneath the Nagelfluh rock
+  note("d1 ~ ~ ~")
+    .s("sine")
+    .attack(0.5).decay(0.6).sustain(0.7).release(3)
+    .lpf(100)
+    .gain(0.13),
+  // war drums — the slow pulse of a besieging army in the valley below
+  note("d1 ~ d1 ~ ~ f1 ~")
+    .s("triangle")
+    .lpf(130)
+    .attack(0.02).decay(0.7).sustain(0.4).release(0.9)
+    .gain(0.16),
+  // distant horn call — one note sounded across the valley, swallowed by reverb
+  note("~ a3 ~ ~ d4 ~ ~ ~ c4 ~ ~ ~")
+    .s("sine")
+    .fm(0.2).fmh(1)
+    .attack(0.8).decay(0.5).sustain(0.6).release(2.5)
+    .lpf(1200)
+    .gain(0.07)
+    .room(0.95).delay(0.5),
+  // ghost notes whistling through the tower's loopholes
+  note("~ d6 ~ ~ a5 ~ ~ f6 ~ ~ ~ ~ d6 ~")
+    .s("sine")
+    .attack(0.01).decay(0.4).release(1.6)
+    .gain(0.04)
+    .room(0.9).delay(0.44),
+  // torch crackle on the plateau
+  s("crackle*2")
+    .density("<0.01 0.04 0.02 0.05>")
+    .gain(0.1),
+  // night wind over the ridge
+  s("brown")
+    .attack(1).sustain(0.7).release(2.2)
+    .lpf(sine.range(160, 360).slow(7))
+    .gain(0.035),
+)
+`
   }
 };
 

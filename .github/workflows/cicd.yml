@@ -5,9 +5,10 @@
 #   test   — `npm test`: the fast, dependency-free suite (syntax-checks every module
 #            under js/ + the deterministic per-scene layout assertions). No install
 #            step: every test import is a Node built-in, so the job stays fast.
-#   smoke  — the headless-browser walkthroughs (`npm run smoke` / `npm run smoke:town`):
-#            installs deps + Chromium via Playwright, serves the repo on port 8000
-#            (the walkthroughs' default) and runs both scenes end to end.
+#   smoke  — the headless-browser walkthroughs (`npm run smoke` / `smoke:town` /
+#            `smoke:castle`): installs deps + Chromium via Playwright, serves the
+#            repo on port 8000 (the walkthroughs' default) and runs each scene end
+#            to end.
 #   deploy — stages the site files (index.html, styles.css, js/) and publishes them
 #            to GitHub Pages. `needs: [test, smoke]` gates it on a fully green
 #            pipeline; `if: github.ref == 'refs/heads/main'` keeps every other
@@ -83,6 +84,7 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           npm run smoke
           npm run smoke:town
+          npm run smoke:castle
 
       # Screenshots + JSON results from the walkthroughs help debug visual failures.
       - name: Upload smoke screenshots

@@ -7,7 +7,9 @@
     "dev": "npx http-server -p 8000",
     "test": "node tests/run.mjs",
     "smoke": "node tests/smoke/ridgeway-smoke.mjs",
-    "smoke:town": "node tests/smoke/town-smoke.mjs"
+    "smoke:town": "node tests/smoke/town-smoke.mjs",
+    "smoke:castle": "node tests/smoke/castle-smoke.mjs",
+    "views:castle": "node tests/smoke/castle-views.mjs"
   },
   "dependencies": {
     "http-server": "^14.1.1"

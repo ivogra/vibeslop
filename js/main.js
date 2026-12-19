@@ -6,6 +6,7 @@ import { TownScene } from './scenes/town.js';
 import { HillsScene } from './scenes/hills.js';
 import { HillPathScene } from './scenes/hillpath.js';
 import { GraveyardScene } from './scenes/graveyard.js';
+import { CastleScene } from './scenes/castle.js';
 import { makeMoon, makeSky } from './world/environment.js';
 import { makeGlowTexture } from './world/textures.js';
 import { musicEngine } from './audio/music.js';
@@ -44,12 +45,14 @@ export class SceneManager {
     const hillsScene = new HillsScene().initScene();
     const hillpathScene = new HillPathScene().initScene();
     const graveyardScene = new GraveyardScene().initScene();
+    const castleScene = new CastleScene().initScene();
 
     this.scenes.set('forest', forestScene);
     this.scenes.set('town', townScene);
     this.scenes.set('hills', hillsScene);
     this.scenes.set('hillpath', hillpathScene);
     this.scenes.set('graveyard', graveyardScene);
+    this.scenes.set('castle', castleScene);
     
     // Set up menu scene - we'll use a simpler approach
     this.menuScene = this.buildMenu();
@@ -103,6 +106,7 @@ export class SceneManager {
     document.getElementById('btn-hills').addEventListener('click', () => this.enterScene('hills'));
     document.getElementById('btn-hillpath').addEventListener('click', () => this.enterScene('hillpath'));
     document.getElementById('btn-graveyard').addEventListener('click', () => this.enterScene('graveyard'));
+    document.getElementById('btn-castle').addEventListener('click', () => this.enterScene('castle'));
     
     // Keyboard controls
     addEventListener('keydown', (e) => {
@@ -125,6 +129,10 @@ export class SceneManager {
       } else if (e.code === 'Digit5' || e.code === 'Numpad5') {
         if (this.currentScene && this.currentScene.key !== 'graveyard') {
           this.enterScene('graveyard');
+        }
+      } else if (e.code === 'Digit6' || e.code === 'Numpad6') {
+        if (this.currentScene && this.currentScene.key !== 'castle') {
+          this.enterScene('castle');
         }
       }
     });

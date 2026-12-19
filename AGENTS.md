@@ -7,7 +7,8 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 - **Always** update this `AGENTS.md` file whenever a significant change is made to the project architecture, features, or development workflow.
 - **Always** write an assertion or a test for the thing you are doing, if applicable — every change that can be checked should be accompanied by a corresponding check (e.g. add a case to `tests/hillpath-layout.test.mjs` or `npm test`, or a smoke assertion under `tests/smoke/`), so regressions are caught by the automated tests rather than by hand.
 - **Never** write automated tests for the CI pipeline itself (`.github/workflows/*`) — the pipeline's job is to run the tests, not to be tested. When editing a workflow, a simple syntax check (e.g. parsing the YAML) is enough; do not add test cases, assertions or smoke checks that target the workflow file.
-- **Never** treat the CI pipeline as a replacement for running the tests locally — `.github/workflows/tests.yml` only runs *after* you push, so it is a safety net, not a feedback loop. Run `npm test` yourself before every push (plus the relevant `npm run smoke*` walkthrough when your change touches a scene they cover), and treat a green Actions run as confirmation of what you already verified locally — never as the first time the tests have run.
+- **Never** treat the CI pipeline as a replacement for running the tests locally — `.github/workflows/cicd.yml` only runs *after* you push, so it is a safety net, not a feedback loop. Run `npm test` yourself before every push (plus the relevant `npm run smoke*` walkthrough when your change touches a scene they cover), and treat a green Actions run as confirmation of what you already verified locally — never as the first time the tests have run.
+- **NEVER** Push anything to a remote repository before asking the user.
 
 ## Project Structure
 ```
@@ -22,11 +23,13 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 │   ├── town.js      # Town scene implementation
 │   ├── hills.js     # Hills scene implementation
 │   ├── hillpath.js  # Hillside path clearing scene implementation
-│   └── graveyard.js # Graveyard scene implementation (interactive digging with E)
+│   ├── graveyard.js # Graveyard scene implementation (interactive digging with E)
+│   └── castle.js    # BURG DIESSENBERG ruin scene implementation (lore dig-free, listen with E)
 ├── world/           # Shared 3D content builders used by the scenes
 │   ├── environment.js  # Night sky rig: NIGHT_SKY colour, fog/background, starfield, moon+glow, moonlight lighting
 │   ├── worldgen.js     # Static scenery builders: terrain, rocks, pines, shader fireflies
 │   ├── buildings.js    # Prop builders shared by scenes (stone hut, bread oven — from hillpath)
+│   ├── castleterrain.js # BURG DIESSENBERG height field + layout as a PURE module (no three.js) — see scene section
 │   └── textures.js     # Canvas texture factory + glow sprites
 ├── audio/
 │   └── music.js     # Strudel-powered music engine + per-scene pattern profiles
@@ -42,12 +45,15 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 ├── hills-layout.test.mjs     # deterministic THE STEEP HILL farmhouse/door/grove/skirt assertions
 ├── graveyard-layout.test.mjs # deterministic THE HOLLOW GRAVEYARD grid/collider/spawn assertions
 ├── town-layout.test.mjs      # deterministic THE QUIET TOWN grid/segment/lamp/plaza assertions
+├── castle-layout.test.mjs    # deterministic BURG DIESSENBERG route/plateau/gate/spiral assertions
 └── smoke/                    # headless-browser walkthroughs
     ├── ridgeway-smoke.mjs    # starts the game, walks to the ridge, pixel-checks frames → npm run smoke
     ├── town-smoke.mjs        # THE QUIET TOWN walkthrough + lamp-placement assertion → npm run smoke:town
+    ├── castle-smoke.mjs      # BURG DIESSENBERG route walkthrough → npm run smoke:castle
+    ├── castle-views.mjs      # posed-screenshot tool for visual iteration → npm run views:castle
     └── png-stats.mjs         # dependency-free screenshot decoder + frame stats
 /.github/workflows/
-└── tests.yml                 # CI pipeline: npm test + smoke walkthroughs, then GitHub Pages deploy from main
+└── cicd.yml                  # CI pipeline: npm test + smoke walkthroughs, then GitHub Pages deploy from main
 /.nvmrc                       # pinned Node version — local `nvm use` and CI both read this
 ```
 
@@ -77,7 +83,7 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 - **Dynamic Loading**: Scenes can be added/removed dynamically
 
 ### Scene Lifecycle
-- All five scenes are constructed once in `SceneManager.init()` and stored in the persistent `scenes` Map. They are reused by the 30 s auto-switcher and by menu re-selection, so `enterScene()` never disposes the outgoing scene — `BaseScene` has no `dispose()`/`render()` hooks. Do not add disposal logic to scene switching or dispose a scene that will be shown again.
+- All six scenes are constructed once in `SceneManager.init()` and stored in the persistent `scenes` Map. They are reused by the 30 s auto-switcher and by menu re-selection, so `enterScene()` never disposes the outgoing scene — `BaseScene` has no `dispose()`/`render()` hooks. Do not add disposal logic to scene switching or dispose a scene that will be shown again.
 - **Spawn facing**: `enterScene()` applies the scene's authored `yaw` to the camera (`camera.rotation.set(0, scene.yaw, 0)`) as well as to `player.yaw`. This is load-bearing: `PointerLockControls` owns `camera.rotation` (it re-reads `camera.quaternion` on every mousemove) and the tick derives `player.yaw` from the camera, so without that sync every scene would spawn facing wherever the camera happened to point last — the authored facing (forest "face the lake", graveyard "face the shovel") would never reach the player. The ridgeway smoke asserts it (`spawn-facing-applied`).
 - Shared scene scaffolding is split across focused modules in `js/world/`, `js/utils/` and `js/audio/`: `js/world/environment.js` — `NIGHT_SKY` (the shared deep-navy sky/fog colour every scene uses so horizons read consistently), `setupAtmosphere(scene, fogHex = NIGHT_SKY, density)`, `makeSky(scene)` starfield, `makeMoon(scene, dir)` disc + glow sprites, and `setupMoonlight(scene, opts)` (hemisphere fill + shadow-casting directional rig, returns the moon direction). `js/world/worldgen.js` — static-scenery builders: `makeTerrain(scene, groundH, opts)` (displaced PlaneGeometry with optional per-vertex colour callback), `makeRocks`, `makePines(scene, positions, groundH, opts)` (positions may be `[x, z]` pairs or `{x, z}` objects), and the shader fireflies `makeFireflies(scene, { count, fill, ... })` / `makeMeadowFireflies(scene, count)` — `fill(i, pos, phases, speeds)` returns `false` to reject a sample; geometry is sized to only placed points. Runtime collision push-outs live in `js/utils/collide.js`: `circleCollide(p, colliders, margin=0.35)` / `boxCollide(p, b)`. Tiny math helpers (`clamp01`, `smooth`) are in `js/utils/mathx.js`; canvas textures/glow sprites in `js/world/textures.js`. Prop builders for recurring structures live in `js/world/buildings.js`: `buildHut(scene, cfg)` (plank walls with door/window openings, shield sign, thatched roof) and `buildOven(scene, cfg)` (stone bread oven), currently used by THE RIDGEWAY.
 
@@ -121,6 +127,17 @@ A moonlit neon grid — the town's contrast piece against the natural landscapes
 - **Light budget**: warm sodium streetlights with real `PointLight`s only on the main avenue; side avenues reuse the same lamp look with emissive heads + glow sprites (no lights). Lamp loops skip the plaza and any cross-street intersection (`EW_ROADS.some(...)` guard) so a pole never stands in a carriageway — the avenue sidewalk is interrupted at intersections, so a lamp placed at `z = 0` would land mid-road. Facade window textures double as `emissiveMap`s so lit rooms glow without extra lights. Sign point lights are capped (`signLights`).
 - **Collision**: building + fence AABBs in one list (`boxCollide`), billboard legs as circle colliders (`circleCollide`), fountain push-out, plus world-bounds clamps.
 - **Music**: `PROFILES.town` in `js/audio/music.js`, unchanged.
+
+### BURG DIESSENBERG (`castle`) Scene
+A twelfth-century hill-castle ruin on its Nagelfluh ridge, reconstructed from the dillum.ch survey material (layout/topography only) and Wikipedia's history (Felsenburg/Höhenburg, Halsgraben + Burghügel remain, burnt by Bern in 1331, never rebuilt); the dressing follows the survey photos of the site today: a forested ridge, pale Nagelfluh boulders at the summit, and the walls preserved as low rubble traces. The layout: a north–south ridge with the summit cone (Nagelfluhkopf) at its south end, a **triangular plateau west of and below the summit** tapering to a point over a ~20 m scree drop with a lightly curved ditch at its foot, a curtain wall around that plateau with its gate on the south-west edge, the **Halsgraben as a notch cut from the east** (no bridge — the original access climbs the south edge in switchbacks), a spiral ramp cut up the west face from plateau to summit, and the one or two small buildings leaning at the rock head's west foot.
+- **Pure terrain module contract**: every load-bearing number and function lives in `js/world/castleterrain.js` — `groundH`, `tint`, `staticColliders`, `routeSamples`, `spiralNearest`, `spiralCenterline`, `inPlateau`, `southPathNearest` plus the layout constants (`CREST`, `PAD`, `PLATEAU`, `GRABEN`, `SPUR`, `DITCH`, `SPIRAL`, `WALL`, `GATE`, `TOWER`, `HUTS`, `SOUTH_PATH`, `PATH`, `SPAWN`). The module imports **no three.js**, so `tests/castle-layout.test.mjs` imports the exact functions the mesh uses (no mirrored-math drift) and `tests/castle-layout.test.mjs` is the only place the terrain math is asserted. `castle.js` must keep importing from it (`scene-uses-pure-terrain-module` pin); scene-only props (torches) register extra colliders in the scene, and those must stay clear of `routeSamples`.
+- **One closed-form height field**: the ridge (`CREST` keyframes), triangular plateau shelf, eastern spur, yard pad, graben notch, spiral carve and south path are all `groundH` zones blended by smoothstep. The yard pad (`PAD.y = 31.9`, r < 7.5, fade 4) is the rock head's flat summit and the keep stump's floor; the graben mask is multiplied by `(1 - padM)` so the notch can never eat the yard; the plateau triangle's east edge stops at x = −13 so the spiral corridor fits in the gap between shelf and pad without overlapping either.
+- **Flatness pins**: `yard-pad-flat` and `plateau-flat` sample the pad disc and the shelf interior (skipping the ramp mouth and gate terrace, which cut those rims on purpose) and require < 0.05 m deviation — a regressed blend shows up as a tilted yard or shelf.
+- **Routes**: `routeSamples()` is the single walkable spine (valley track → switchbacks → curtain-wall gate → spiral foot → spiral → ring gate → yard), used by the tests (walking legs ≤ 45 %, the spiral is a cut stair allowed ≤ 150 %, clear of colliders) and by the scene's scatter/forest exclusions and by `castle-smoke.mjs`, which walks it end to end. Boulder scatter rejects samples within ~3.2 m of the route.
+- **Curtain wall as rubble trace**: `WALL` anchors trace the plateau rim (north return, NW front, SW edge) and the scene dresses them as low Nagelfluh stones — "only weak traces remain" in the survey; `GATE = { seg, t, half }` is the opening on segment 2 where the south path arrives, and `gate-open` / `wall-clears-spiral` pin that the gap stays open and the ramp never crosses the wall.
+- **Dressing rules from the photos**: boulders and kerb stones are placed as irregular clusters with gaps — a single-file chain or an even sprinkle reads as poured gravel / a boulder stream, not as fallen Nagelfluh; the access path is only a faint trodden trace (`dirtWeight()` caps the dirt blend at 0.4, the old 0.85 ribbon read as a brown landmass that is in neither the map nor the photos); the scree gully below the plateau tip stays open of pines (`inScreeGully()`); forest placement is deterministic (`forestPositions()`, seeded) so the test suite can pin that pines respect the openings.
+- **Interaction**: no digging here — `E` at the stump door ("listen to the tower") plays a lore line via `onPress('KeyE')`; `onEnter()` narrates four lines over 24 s. Spawn is on the valley track at the head of the south switchbacks (`SPAWN`, yaw −0.35) facing the gate.
+- **Music**: `PROFILES.castle` in `js/audio/music.js` — all-synth (no samples): Dm→Bb drone, sub bed, war-drum pulse (`d1 d1 f1`), a lone horn call (`a3→d4`), loophole ghost notes, torch crackle and wind; `tests/music.test.mjs` pins the all-synth and horn-call/drum motif so the profile can't regress to silence or lose its identity.
 
 ### Three.js Integration
 - All modules properly import Three.js
@@ -208,7 +225,7 @@ A moonlit neon grid — the town's contrast piece against the natural landscapes
 
 3. Music verification checklist:
    - Click "Begin the walk" → ambient soundtrack starts within a couple of seconds
-   - Press `1`/`2`/`3` or wait 30 s → soundtrack swaps instantly per scene
+   - Press `1`–`6` or wait 30 s → soundtrack swaps instantly per scene
    - Press `ESC` → music stops; picking a scene restarts it
    - Console shows no `Strudel pattern error` or `Strudel music unavailable` warnings
 
@@ -220,6 +237,8 @@ A moonlit neon grid — the town's contrast piece against the natural landscapes
 npm test    # syntax-check every module + deterministic per-scene layout checks (no dependencies)
 npm run smoke       # optional, heavy: headless Chromium walks the ridgeway scene and pixel-checks frames
 npm run smoke:town  # optional, heavy: THE QUIET TOWN walkthrough + in-page lamp-placement assertion
+npm run smoke:castle # optional, heavy: BURG DIESSENBERG walkthrough — walks the route spine end to end
+npm run views:castle # dev-only: 12 posed screenshots of the castle scene for visual iteration
 ```
 
 - `npm test` is fast, dependency-free and reproducible. It runs one deterministic suite per scene
@@ -233,10 +252,16 @@ npm run smoke:town  # optional, heavy: THE QUIET TOWN walkthrough + in-page lamp
   grove fills its tree cap, terrain continuous across the hill radius — no skirt cliff, playable
   slope), THE HOLLOW GRAVEYARD (grave grid inside the fence with safe spacing, south→north dig
   order, disjoint colliders, clear spawn, shovel on the dirt patch, fireflies inside
-  the fence, spawn faces the shovel) and THE QUIET TOWN (grid constants, segmented road surfaces so
+  the fence, spawn faces the shovel), THE QUIET TOWN (grid constants, segmented road surfaces so
   nothing z-fights at intersections, geometric lamp/dash rules, plaza furniture radii, cars on
-  carriageways, park rejection rect). Layout constants are regex-extracted from the scene sources,
-  so retyping one fails the test loudly; if you restructure a scene's mirrored math (`shelf`,
+  carriageways, park rejection rect) and BURG DIESSENBERG (the route spine walkable end to end —
+  walking legs ≤ 45 % and the spiral stair ≤ 150 %, clear of colliders — yard pad and plateau
+  shelf flat, graben deep and stopping at the rock head, spiral flush at foot and head, curtain
+  wall gate open and clearing the ramp, huts on the shelf, spawn on the track facing the gate,
+  Falkenfluh backdrop south).
+  Layout constants are regex-extracted from the scene sources — except the castle suite, which
+  imports `js/world/castleterrain.js` directly, so its math cannot drift from the mesh — so
+  retyping one fails the test loudly; if you restructure a scene's mirrored math (`shelf`,
   `keepOut`, `groundH`…), update the matching test file too. See `tests/README.md` for the full
   list of checks per scene.
 - `npm run smoke` needs a running server (`npm run dev`) plus Playwright (already a devDependency)
@@ -249,13 +274,20 @@ npm run smoke:town  # optional, heavy: THE QUIET TOWN walkthrough + in-page lamp
   a carriageway (the intersection-lamp regression), and drives the sitting controller against the
   real `gameState` — the four plaza benches are registered seats and a sit/stand round-trip drops
   the camera to seat height (`seatY + eye`) and back.
+- `npm run smoke:castle` is the same harness for BURG DIESSENBERG (key `6`): it follows the
+  route spine exported by the terrain module — valley track, plateau gate, spiral ramp, summit
+  yard — steering between waypoints with **position-polled** phases (headless SwiftShader renders
+  at a few fps, so fixed-time W holds under-walk badly), asserts the player ended at the route
+  end (`route-walked-end-to-end`), crossed the plateau shelf and climbed to the pad, keeps the
+  frame checks and the scene-reuse check (leave to THE OLD FOREST and back), and fails on dark
+  frames — the regression guard for scenery placed on the walking line.
 - Details: `tests/README.md`.
 
-**Continuous Integration** — `.github/workflows/tests.yml` runs on every push (plus on demand via the Actions tab) as two test jobs plus a deploy job gated on both. `test` runs `npm test` with no install step (every test import is a Node built-in). `smoke` runs the Playwright walkthroughs end to end: `npm ci`, `npx playwright install --with-deps chromium`, a temporary `http-server` on port 8000 (the walkthroughs' default), then `npm run smoke` + `npm run smoke:town`, uploading `tests/out/` (screenshots + JSON results) as an artifact on failure. Workflow-level concurrency (a newer push cancels an in-progress run) and per-job timeouts apply to every job; the read-only default token is overridden only by `deploy`, which additionally needs `pages: write` + `id-token: write`. Both jobs install Node via `node-version-file: .nvmrc`, so CI runs exactly the version pinned in `/.nvmrc` — the same file `nvm use` reads locally. When upgrading Node, bump `.nvmrc`; it is the single source of truth for the CI/local version match. Because CI runners have no GPU, the smoke scripts launch Chromium with `--enable-unsafe-swiftshader` (software WebGL) whenever `CI` is set — GitHub Actions sets that automatically; local runs are unaffected. To extend: a new smoke walkthrough is one `npm run smoke:<scene>` line in the smoke job; a new deterministic check belongs in a `tests/<scene>-layout.test.mjs` suite (`tests/run.mjs` picks up every `*.test.mjs` automatically, so no workflow change is needed); a new test category is a new job. Per the agent instructions above, the workflow has no automated tests of its own; a YAML syntax check is sufficient when editing it.
+**Continuous Integration** — `.github/workflows/cicd.yml` runs on every push (plus on demand via the Actions tab) as two test jobs plus a deploy job gated on both. `test` runs `npm test` with no install step (every test import is a Node built-in). `smoke` runs the Playwright walkthroughs end to end: `npm ci`, `npx playwright install --with-deps chromium`, a temporary `http-server` on port 8000 (the walkthroughs' default), then `npm run smoke` + `npm run smoke:town` + `npm run smoke:castle`, uploading `tests/out/` (screenshots + JSON results) as an artifact on failure. Workflow-level concurrency (a newer push cancels an in-progress run) and per-job timeouts apply to every job; the read-only default token is overridden only by `deploy`, which additionally needs `pages: write` + `id-token: write`. Both jobs install Node via `node-version-file: .nvmrc`, so CI runs exactly the version pinned in `/.nvmrc` — the same file `nvm use` reads locally. When upgrading Node, bump `.nvmrc`; it is the single source of truth for the CI/local version match. Because CI runners have no GPU, the smoke scripts launch Chromium with `--enable-unsafe-swiftshader` (software WebGL) whenever `CI` is set — GitHub Actions sets that automatically; local runs are unaffected. To extend: a new smoke walkthrough is one `npm run smoke:<scene>` line in the smoke job; a new deterministic check belongs in a `tests/<scene>-layout.test.mjs` suite (`tests/run.mjs` picks up every `*.test.mjs` automatically, so no workflow change is needed); a new test category is a new job. Per the agent instructions above, the workflow has no automated tests of its own; a YAML syntax check is sufficient when editing it.
 
 ## Deployment
 
-The game is a static site with no build step, published for free on **GitHub Pages** at `https://ivogra.github.io/vibeslop/`. Deployment lives in `.github/workflows/tests.yml` as the `deploy` job: `needs: [test, smoke]` skips it unless the full pipeline is green, and `if: github.ref == 'refs/heads/main'` means only `main` ever ships. It stages just `index.html`, `styles.css` and `js/` into `_site/` (tests, configs and docs stay unpublished) and publishes with `actions/upload-pages-artifact` + `actions/deploy-pages` — keep both on the **same major version** (v5 today): mixing majors breaks artifact lookup. No `.nojekyll` is needed — artifact-based Pages deployments are served as-is, Jekyll never runs. **One-time repo setup**: Settings → Pages → Source → **GitHub Actions**; until it's set, the deploy job fails with a clear error. Manual redeploy without a push: Actions tab → Tests → *Run workflow* (on `main`).
+The game is a static site with no build step, published for free on **GitHub Pages** at `https://ivogra.github.io/vibeslop/`. Deployment lives in `.github/workflows/cicd.yml` as the `deploy` job: `needs: [test, smoke]` skips it unless the full pipeline is green, and `if: github.ref == 'refs/heads/main'` means only `main` ever ships. It stages just `index.html`, `styles.css` and `js/` into `_site/` (tests, configs and docs stay unpublished) and publishes with `actions/upload-pages-artifact` + `actions/deploy-pages` — keep both on the **same major version** (v5 today): mixing majors breaks artifact lookup. No `.nojekyll` is needed — artifact-based Pages deployments are served as-is, Jekyll never runs. **One-time repo setup**: Settings → Pages → Source → **GitHub Actions**; until it's set, the deploy job fails with a clear error. Manual redeploy without a push: Actions tab → Tests → *Run workflow* (on `main`).
 
 ## Extending the Project
 
