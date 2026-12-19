@@ -6,6 +6,8 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
 ## AI Agent Instructions
 - **Always** update this `AGENTS.md` file whenever a significant change is made to the project architecture, features, or development workflow.
 - **Always** write an assertion or a test for the thing you are doing, if applicable — every change that can be checked should be accompanied by a corresponding check (e.g. add a case to `tests/hillpath-layout.test.mjs` or `npm test`, or a smoke assertion under `tests/smoke/`), so regressions are caught by the automated tests rather than by hand.
+- **Never** write automated tests for the CI pipeline itself (`.github/workflows/*`) — the pipeline's job is to run the tests, not to be tested. When editing a workflow, a simple syntax check (e.g. parsing the YAML) is enough; do not add test cases, assertions or smoke checks that target the workflow file.
+- **Never** treat the CI pipeline as a replacement for running the tests locally — `.github/workflows/tests.yml` only runs *after* you push, so it is a safety net, not a feedback loop. Run `npm test` yourself before every push (plus the relevant `npm run smoke*` walkthrough when your change touches a scene they cover), and treat a green Actions run as confirmation of what you already verified locally — never as the first time the tests have run.
 
 ## Project Structure
 ```
@@ -39,6 +41,8 @@ This project is a Three.js-based 3D game with modular architecture. The game fea
     ├── ridgeway-smoke.mjs    # starts the game, walks to the ridge, pixel-checks frames → npm run smoke
     ├── town-smoke.mjs        # THE QUIET TOWN walkthrough + lamp-placement assertion → npm run smoke:town
     └── png-stats.mjs         # dependency-free screenshot decoder + frame stats
+/.github/workflows/
+└── tests.yml                 # CI pipeline: npm test + smoke walkthroughs on every push
 ```
 
 ## Key Features
@@ -212,6 +216,8 @@ npm run smoke:town  # optional, heavy: THE QUIET TOWN walkthrough + in-page lamp
   real `gameState` — the four plaza benches are registered seats and a sit/stand round-trip drops
   the camera to seat height (`seatY + eye`) and back.
 - Details: `tests/README.md`.
+
+**Continuous Integration** — `.github/workflows/tests.yml` runs on every push (plus on demand via the Actions tab) as two independent jobs. `test` runs `npm test` with no install step (every test import is a Node built-in). `smoke` runs the Playwright walkthroughs end to end: `npm ci`, `npx playwright install --with-deps chromium`, a temporary `http-server` on port 8000 (the walkthroughs' default), then `npm run smoke` + `npm run smoke:town`, uploading `tests/out/` (screenshots + JSON results) as an artifact on failure. Workflow-level concurrency (a newer push cancels an in-progress run), the read-only token and per-job timeouts apply to both jobs. Because CI runners have no GPU, the smoke scripts launch Chromium with `--enable-unsafe-swiftshader` (software WebGL) whenever `CI` is set — GitHub Actions sets that automatically; local runs are unaffected. To extend: a new smoke walkthrough is one `npm run smoke:<scene>` line in the smoke job; a new deterministic check belongs in `tests/run.mjs` (no workflow change); a new test category is a new job. Per the agent instructions above, the workflow has no automated tests of its own; a YAML syntax check is sufficient when editing it.
 
 ## Extending the Project
 

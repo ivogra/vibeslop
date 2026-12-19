@@ -41,7 +41,10 @@ try { const r = await fetch(BASE + 'index.html'); if (!r.ok) throw new Error('st
 catch { console.error(`cannot reach ${BASE} — start the server first (npm run dev)`); process.exit(1); }
 
 const pageErrors = [], consoleErrors = [];
-const browser = await chromium.launch({ headless: true });
+// CI runners have no GPU: allow Chromium's software WebGL (SwiftShader) fallback so
+// three.js can create a context in headless mode. GitHub Actions sets CI=true.
+const launchArgs = process.env.CI ? ['--enable-unsafe-swiftshader'] : [];
+const browser = await chromium.launch({ headless: true, args: launchArgs });
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
 page.on('pageerror', e => pageErrors.push(e.message));
 page.on('console', m => {

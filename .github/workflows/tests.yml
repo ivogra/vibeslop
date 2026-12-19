@@ -1,0 +1,88 @@
+# CI pipeline: runs the test suite on every push.
+#
+# Two independent jobs:
+#   test  — `npm test`: the fast, dependency-free suite (syntax-checks every module
+#           under js/ + the deterministic THE RIDGEWAY layout assertions). No install
+#           step: every test import is a Node built-in, so the job stays fast.
+#   smoke — the headless-browser walkthroughs (`npm run smoke` / `npm run smoke:town`):
+#           installs deps + Chromium via Playwright, serves the repo on port 8000
+#           (the walkthroughs' default) and runs both scenes end to end.
+#
+# Extending this pipeline:
+#   - new smoke walkthrough  -> add one `npm run smoke:<scene>` line to the smoke job
+#   - new deterministic check -> extend tests/run.mjs (no workflow change needed)
+#   - new test category      -> add a job; workflow-level concurrency and permissions
+#                               already apply to every job
+name: Tests
+
+on:
+  push:
+  workflow_dispatch:
+
+# A new push to the same ref cancels its still-running workflow.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+# Read-only token: the jobs only check code out, they never write back.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Unit & layout tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run tests
+        run: npm test
+
+  smoke:
+    name: Smoke tests (headless browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      # Both walkthroughs expect the repo served on http://127.0.0.1:8000. The server
+      # lives only for this step; the trap kills it when the step ends, whatever happens.
+      # CI=true (set by GitHub Actions) makes the scripts pass --enable-unsafe-swiftshader,
+      # the software-WebGL fallback the GPU-less runners need for three.js to render.
+      - name: Run smoke walkthroughs
+        run: |
+          npx http-server -p 8000 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          npm run smoke
+          npm run smoke:town
+
+      # Screenshots + JSON results from the walkthroughs help debug visual failures.
+      - name: Upload smoke screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screenshots
+          path: tests/out
+          if-no-files-found: ignore
+          retention-days: 7

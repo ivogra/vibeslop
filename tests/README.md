@@ -68,3 +68,12 @@ is unreachable the smoke test still passes but logs a music-fallback warning.
 ## Output
 
 Screenshots, `smoke-result.json` and anything else generated live in `tests/out/`, which is gitignored.
+
+## Continuous integration
+
+`.github/workflows/tests.yml` runs on every push as two jobs: `test` runs `npm test` as-is, and
+`smoke` installs dependencies + Chromium via Playwright, serves the repo on port 8000 and runs both
+walkthroughs. CI runners have no GPU, so when `CI` is set the smoke scripts launch Chromium with
+`--enable-unsafe-swiftshader` (software WebGL) — local runs are unaffected. Screenshots and JSON
+results from a CI run are uploaded as an artifact when a walkthrough fails. The workflow itself has
+no automated tests (see `AGENTS.md`); a YAML syntax check is enough when editing it.
