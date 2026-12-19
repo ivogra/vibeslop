@@ -155,6 +155,10 @@ stack(
   },
   graveyard: {
     name: 'Hollow Graveyard',
+    // Creepy and LOUD on purpose: the old mix (drone 0.05, wind 0.018, two
+    // `s("user")` partial-piano layers) read as near-silence. Everything here
+    // is built from proven primitives — waveforms, FM bells, noise — with the
+    // gains ratcheted up so the dread is actually audible over the wind.
     code: `
 setcpm(18)
 stack(
@@ -162,47 +166,56 @@ stack(
   note("[d2 f3 a3] ~ [g2 bb2 d3]")
     .s("triangle")
     .fm(0.5).fmh(3.5)
-    .attack(2).decay(1.2).sustain(0.5).release(4)
+    .attack(0.8).decay(1.2).sustain(0.7).release(4)
     .lpf(sine.range(360, 700).slow(6))
-    .gain(0.05)
+    .gain(0.1)
     .room(0.9),
-  // heartbeat bass — the slow pulse beneath the fresh earth
-  note("d1 ~ ~ d1 ~ g1 ~")
+  // sub bed under everything — felt before it is heard
+  note("d1 ~ ~ ~")
+    .s("sine")
+    .attack(0.4).decay(0.5).sustain(0.8).release(3)
+    .lpf(110)
+    .gain(0.14),
+  // heartbeat bass — the slow double-thump pulse beneath the fresh earth
+  note("d1 d1 ~ ~ d1 ~ g1 ~")
     .s("triangle")
-    .lpf(130)
+    .lpf(140)
     .attack(0.02).decay(0.6).sustain(0.45).release(0.7)
-    .gain(0.11),
-  // low piano — cold hammer-struck bass clusters rubbing against the drone:
-  // D-Eb minor seconds, G-Bb minor seconds, inharmonic partials approximating a struck string.
-  // /2 stretches each hit over ~1.7 s so the decay can breathe.
+    .gain(0.18),
+  // low struck-string clusters (FM bells): D-Eb and G-Bb minor seconds
+  // rubbing against the drone, stretched over ~1.7 s so the decay breathes.
   note("[~ [d2,eb3] ~ [g1,bb1]]/2")
-    .s("user")
-    .partials([1, 0.9, 0.8, 0.66, 0.5, 0.35])
-    .noise(0.02)
+    .s("sine")
+    .fm(2.2).fmh(1.4)
     .attack(0.006).decay("<0.9 1.2>/2").sustain(0).release(0.3)
     .lpf(900)
     .room(0.7).delay("0.25:0.18:.2")
-    .gain(0.09),
-  // high piano — the dissonance proper: minor-second clusters and tritone stacks,
-  // stretched out in time and drowned in delay like notes falling into open graves.
+    .gain(0.14),
+  // high music-box dissonance: minor-second clusters and tritone stacks,
+  // stretched out in time and drowned in delay like notes falling into open graves
   note("[~ [d4,eb4] ~ ~ [c4,eb4,g#4] ~ [b3,eb4]]/2")
-    .s("user")
-    .partials([1, 0.95, 0.87, 0.76, 0.64, 0.5])
-    .noise(0.012)
+    .s("sine")
+    .fm(3.1).fmh(2.7)
     .attack(0.004).decay("<0.7 1.1>/2").sustain(0).release(0.3)
     .lpf(6500)
     .room(0.9).delay("0.4:0.37:.35")
-    .gain(0.12),
+    .gain(0.18),
+  // a lone lullaby note that is not in the chord, far away in the dark
+  note("~ ~ g#5 ~ ~ f6 ~ ~ ~ ~ ~ ~ eb5 ~")
+    .s("sine")
+    .attack(0.01).decay(0.3).release(1.8)
+    .gain(0.045)
+    .room(0.95).delay(0.45),
   // grave dirt and wind rattle at the fence line
   s("crackle*2")
     .density("<0.005 0.02 0.01 0.03>")
-    .gain(0.07)
+    .gain(0.09)
     .room(0.8),
-  // night wind over the hollow ground
+  // night wind over the hollow ground — breath against the microphone
   s("brown")
     .attack(1).sustain(0.7).release(2.2)
     .lpf(sine.range(150, 330).slow(7))
-    .gain(0.018),
+    .gain(0.04),
 )
 `
   },

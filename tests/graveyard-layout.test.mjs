@@ -48,6 +48,7 @@ const PATCH_M = grab(/groundPatch\(([-\d.]+), ([-\d.]+), ([\d.]+), ([\d.]+),/, '
 const PATCH = { cx: +PATCH_M[1], cz: +PATCH_M[2], rx: +PATCH_M[3], rz: +PATCH_M[4] };
 const FLIES = { x0: +grab(/const x = (-?\d+) \+ Math\.random\(\) \* (\d+);/, 'firefly x0')[1], xSpan: +grab(/const x = -?\d+ \+ Math\.random\(\) \* (\d+);/, 'firefly x span')[1], z0: +grab(/const z = (-?\d+) \+ Math\.random\(\) \* (\d+);/, 'firefly z0')[1], zSpan: +grab(/const z = -?\d+ \+ Math\.random\(\) \* (\d+);/, 'firefly z span')[1] };
 const GATE_HALF = +grab(/if \(Math\.abs\(x\) > ([\d.]+)\) picketPts\.push\(\[x, FENCE\.zMax\]\);/, 'gate gap half width')[1];
+const DIG_RANGE = +grab(/const DIG_RANGE = ([\d.]+);/, 'DIG_RANGE')[1];
 
 // --- mirrored terrain math (must stay in sync with the scene closure) ---
 function groundH(x, z) {
@@ -117,6 +118,33 @@ check('gate-centered', GATE_HALF > 0 && Math.abs(SPAWN.x) < GATE_HALF, `the sout
 check('shovel-on-patch', shovelOnPatch < 1, `the shovel at (${SHOVEL.x}, ${SHOVEL.z}) stands on the trodden-earth patch (ellipse value ${shovelOnPatch.toFixed(2)} < 1)`);
 check('fireflies-inside-fence', FLIES.x0 >= FENCE.xMin && FLIES.x0 + FLIES.xSpan <= FENCE.xMax && FLIES.z0 >= FENCE.zMin && FLIES.z0 + FLIES.zSpan <= FENCE.zMax, `the firefly fill box (x ${FLIES.x0}..${FLIES.x0 + FLIES.xSpan}, z ${FLIES.z0}..${FLIES.z0 + FLIES.zSpan}) stays inside the fence`);
 check('faces-shovel', faceDot > 0.99, `spawn yaw faces the shovel (forward·direction dot = ${faceDot.toFixed(4)})`);
+
+// --- digging is a local interaction around the shovel, not a whole-grounds button ---
+const spawnToShovel = Math.hypot(SHOVEL.x - SPAWN.x, SHOVEL.z - SPAWN.z);
+check('dig-zone-local', DIG_RANGE > 0 && DIG_RANGE * 2 < FENCE.xMax - FENCE.xMin && DIG_RANGE * 2 < FENCE.zMax - FENCE.zMin,
+  `the dig zone (r = ${DIG_RANGE} m) is a local patch around the shovel, not the whole ${FENCE.xMax - FENCE.xMin}×${FENCE.zMax - FENCE.zMin} m grounds`);
+check('dig-at-shovel-not-spawn', spawnToShovel > DIG_RANGE,
+  `spawn is ${spawnToShovel.toFixed(2)} m from the shovel — outside the ${DIG_RANGE} m dig zone, so E only digs after walking to it`);
+check('dig-hint-gated', /setInteractHint\(nearShovel \? 'dig a grave' : null\)/.test(src),
+  "the E chip is re-armed per frame from shovel proximity (nearShovel), not set once for the whole visit");
+check('dig-gated-to-shovel', /if \(nearShovel\) \{/.test(src),
+  'the dig request is only honoured when the player stands near the shovel');
+
+// --- dirt clods must not outlive the dig that threw them ---
+const onEnterBody = grab(/onEnter\(\) \{([\s\S]*?)\n  \}/, 'onEnter body')[1];
+check('clods-park-when-idle', /pPos: new Float32Array\(NP \* 3\)\.fill\(-100\)/.test(src),
+  'idle clods start parked below the terrain, so a never-dug graveyard shows no dirt litter');
+check('clods-park-on-land', /dirt\.pAlive\[i\] = 0; dirt\.airborne--;\n\s*dirt\.pPos\[i \* 3 \+ 1\] = -100;/.test(src),
+  'settled clods are parked below ground the moment they land instead of littering the earth forever');
+check('clods-reset-on-enter', /this\._dirt\.park\(\);/.test(onEnterBody),
+  're-entering the graveyard parks leftover clods (scenes are persistent singletons, so a past visit must not stain this one)');
+
+// --- grass is splayed blades in clumps, not planted cones ---
+const tuft = grab(/const tuftGeo = new THREE\.ConeGeometry\(([\d.]+), ([\d.]+), (\d+)\);/, 'tuft cone');
+check('tufts-are-blades', +tuft[1] < 0.06,
+  `grass tufts are ${tuft[1]} m thin blades in clumps — smooth cones read as toys planted in the ground at any scale`);
+check('fresh-grave-is-a-cross', /const arm = new THREE\.Mesh\(armGeo, stakeMat\)/.test(src) && !src.includes('clothMat'),
+  'fresh graves are driven with a simple wooden cross (post + crossbeam), not a stake with a cloth flag');
 
 console.log('metrics:', JSON.stringify({ slots: slots.length, terrain: [ +hMin.toFixed(2), +hMax.toFixed(2) ], maxGrad: +maxGrad.toFixed(3), minGap: +minGap.toFixed(3), spawnClear: +spawnClear.toFixed(2) }));
 if (fails) { console.error(`\n${fails} check(s) failed — see tests/README.md`); process.exitCode = 1; }

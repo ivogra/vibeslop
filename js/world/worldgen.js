@@ -106,8 +106,9 @@ export function makePines(scene, positions, groundH, opts = {}) {
 
 // Additive-blended shader fireflies. `fill(i, pos, phases, speeds)` returns true to accept a
 // sample (false rejects it and the slot is retried); geometry is sized to only the placed
-// points so unplaced slots never render at the world origin.
-export function makeFireflies(scene, { count, fill, swayXZ = 1.5, swayY = 0.8, pointSize = 26 }) {
+// points so unplaced slots never render at the world origin. `color` (an [r, g, b] triplet
+// in 0..1) tints the glow — scenes pass a cool triplet for spectral wisps.
+export function makeFireflies(scene, { count, fill, swayXZ = 1.5, swayY = 0.8, pointSize = 26, color = [0.78, 0.94, 0.55] }) {
   const fpos = new Float32Array(count * 3);
   const ph = new Float32Array(count);
   const spd = new Float32Array(count);
@@ -148,7 +149,7 @@ export function makeFireflies(scene, { count, fill, swayXZ = 1.5, swayY = 0.8, p
         float d=length(uv);
         if(d>.5) discard;
         float a=smoothstep(.5,0.0,d);
-        gl_FragColor=vec4(vec3(.78,.94,.55)*a*a*vTw*1.6, a*vTw);
+        gl_FragColor=vec4(vec3(${color[0]},${color[1]},${color[2]})*a*a*vTw*1.6, a*vTw);
       }
     `
   });
